@@ -13,6 +13,18 @@ Baza odcinków (`data/*.json`) aktualizuje się bez nowego wydania.
 
 Test operacji na układzie ekranów: `node tools/check_layout.js`
 
+Test odczytu ograniczeń prędkości: `node tools/check_limits.js`
+
+Ograniczenia prędkości pochodzą na żywo z OpenStreetMap przez publiczny serwer
+[Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) (adres w `speedlimit.js`). Serwer jest
+przeznaczony do oszczędnego użycia — przy większej liczbie użytkowników trzeba przejść na własne dane lub serwer.
+
+Test nawigacji: `node tools/check_nav.js`
+
+Nawigacja korzysta z publicznych usług: wyszukiwarki [Photon](https://photon.komoot.io/) i serwera tras
+[FOSSGIS OSRM](https://routing.openstreetmap.de/about.html) (adresy w `nav.js`). Obie są przeznaczone do
+umiarkowanego użycia (serwer tras: najwyżej 1 zapytanie na sekundę) i nie gwarantują działania.
+
 ## Wspólna baza odcinków
 
 | Plik | Zawartość |

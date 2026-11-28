@@ -7,6 +7,7 @@
   const backdrop = el('backdrop');
   const titles = {
     measure: 'Odcinkowy pomiar',
+    navigation: 'Nawigacja',
     history: 'Historia',
     replay: 'Trasa',
     recordings: 'Nagrania',
@@ -38,7 +39,8 @@
   function route() {
     const [tab, id] = location.hash.slice(1).split('/');
     let view = 'measure';
-    if (tab === 'historia') view = id ? 'replay' : 'history';
+    if (tab === 'nawigacja') view = 'navigation';
+    else if (tab === 'historia') view = id ? 'replay' : 'history';
     else if (tab === 'nagrania') view = 'recordings';
     else if (tab === 'odcinki') view = 'database';
     else if (tab === 'konfiguracja') view = 'settings';
@@ -57,6 +59,7 @@
     setMenu(false);
 
     Dashboard.show();
+    if (view === 'navigation') Navigation.show();
     if (view === 'history') History_.showList();
     if (view === 'replay') History_.showTrip(id);
     if (view === 'recordings') Recordings.refresh();
@@ -72,6 +75,7 @@
     const gigabytes = (loopClips + 1) * clipMinutes * 19 / 1000;
     el('loop-size').textContent = 'Pętla zajmie maksymalnie około ' +
       gigabytes.toFixed(1).replace('.', ',') + ' GB pamięci telefonu.';
+    el('limits-state').textContent = SpeedLimit.describe();
     el('impact-state').textContent = Motion.describe();
     const correction = Measure.correction();
     el('correction').textContent = (correction > 0 ? '+' : '') + correction;
@@ -97,6 +101,16 @@
     box.checked = Boolean(Storage_.settings()[name]);
     box.addEventListener('change', () => Storage_.setSetting(name, box.checked));
   }
+  const limits = el('setting-limits');
+  limits.checked = Boolean(Storage_.settings().limits);
+  limits.addEventListener('change', () => {
+    SpeedLimit.setEnabled(limits.checked);
+    renderSettings();
+  });
+  const tolerance = el('setting-tolerance');
+  tolerance.value = String(Storage_.settings().limitTolerance);
+  tolerance.addEventListener('change', () => Storage_.setSetting('limitTolerance', Number(tolerance.value)));
+
   const approach = el('setting-approach');
   approach.value = String(Storage_.settings().approachM);
   approach.addEventListener('change', () => Storage_.setSetting('approachM', Number(approach.value)));
@@ -163,6 +177,7 @@
     .then(() => {
       Database.load().catch(console.error);
       Measure.init();
+      Navigation.init();
       route();
       Recorder.init();
       Motion.update(false);

@@ -64,6 +64,7 @@
       { size: unit * 0.75, text: [
         showSpeed ? data.speed + ' km/h' : '',
         showSpeed ? 'średnia ' + data.average + ' km/h' : '',
+        showSpeed ? data.limit : '',
         data.date,
         data.position,
       ].filter(Boolean).join('    ') },

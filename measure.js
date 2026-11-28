@@ -52,6 +52,9 @@
     const fresh = Date.now() - receivedAt < STALE_MS;
     const speed = fresh ? Route.corrected(tracker.speedKmh(), correction) : null;
     write('speed', '.speed-value', UI.speed(speed));
+    if (!fresh) SpeedLimit.clear();
+    SpeedLimit.check(speed);
+    showLimit();
     // Łuk zegara: pełny przy GAUGE_MAX km/h
     const part = Math.min(1, (speed || 0) / GAUGE_MAX);
     each('speed', '.gauge-value', (arc) => {
@@ -74,6 +77,18 @@
       setStatus('Brak sygnału GPS', true);
       Alerts.hideSections();
     }
+  }
+
+  // Znak ograniczenia przy prędkości i czerwone cyfry po przekroczeniu
+  function showLimit() {
+    const { enabled, limit, over } = SpeedLimit.current();
+    each('speed', '.limit-sign', (sign) => {
+      sign.hidden = !enabled;
+      sign.textContent = limit ?? '?';
+      sign.classList.toggle('unknown', limit === null);
+      sign.setAttribute('aria-label', 'Ograniczenie prędkości ' + (limit === null ? 'nieznane' : limit + ' km/h'));
+    });
+    each('speed', '.speed-value', (value) => value.classList.toggle('over', over));
   }
 
   // ---------- Mapa ----------
@@ -103,6 +118,7 @@
     const map = UI.createMap(box.querySelector('.map'));
     const state = {
       map,
+      navLayer: L.layerGroup().addTo(map),       // trasa nawigacji pod zapisem przejazdu
       line: L.polyline(routeOnMap, { color: '#1565c0', weight: 5 }).addTo(map),
       sectionLayer: L.layerGroup().addTo(map),
       marker: UI.dot('#1565c0'),
@@ -114,6 +130,7 @@
     });
     maps.set(box, state);
     drawSections(state);
+    Navigation.draw(state.navLayer);
     return state;
   }
 
@@ -143,6 +160,15 @@
           radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1,
         }).bindPopup(text).addTo(sectionLayer);
       }
+    }
+  }
+
+  // Po zmianie trasy rysujemy ją od nowa; zapis przejazdu zostaje na wierzchu
+  function drawNavigation() {
+    for (const { navLayer, line } of maps.values()) {
+      navLayer.clearLayers();
+      Navigation.draw(navLayer);
+      line.bringToFront();
     }
   }
 
@@ -285,6 +311,8 @@
     if (accepted) {
       receivedAt = Date.now();
       Theme.setPosition(fix.lat, fix.lon);
+      SpeedLimit.update(fix, course, tracker.speedKmh());
+      Navigation.update(fix);
       setStatus('GPS: dokładność ±' + Math.round(c.accuracy) + ' m');
       if (trip) {
         recordPoint();
@@ -372,6 +400,7 @@
   root.Measure = {
     init() {
       ready = true;
+      Navigation.onChange(drawNavigation);
       Dashboard.render();
       Database.onChange((list) => {
         sections = list;
@@ -396,6 +425,7 @@
       const fresh = now - receivedAt < STALE_MS;
       const s = tracker.section();
       const fix = fresh ? tracker.lastFix() : null;
+      const { limit } = SpeedLimit.current();
       let measurement = '';
       if (s) {
         const seconds = s.running && startedAt !== null ? (now - startedAt) / 1000 : s.seconds;
@@ -406,6 +436,7 @@
         speed: UI.speed(fresh ? Route.corrected(tracker.speedKmh(), correction) : null),
         average: UI.speed(s ? Route.corrected(s.averageKmh, correction) : null),
         measurement,
+        limit: limit === null ? '' : 'ograniczenie ' + limit,
         date: UI.date(now) + ' ' + UI.clock(now),
         position: fix ? fix.lat.toFixed(5) + ', ' + fix.lon.toFixed(5) : '',
       };

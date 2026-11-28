@@ -58,6 +58,7 @@
   <nav id="menu">
     <p class="brand">ODCINKOWY</p>
     <a href="#pomiar" data-tab="measure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.5a9.5 9.5 0 1 1 15 0M12 13l4-4.5"/><circle cx="12" cy="13" r="1.5"/></svg>Odcinkowy pomiar</a>
+    <a href="#nawigacja" data-tab="navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7 7-16Z"/></svg>Nawigacja</a>
     <a href="#historia" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Historia</a>
     <a href="#nagrania" data-tab="recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3"/></svg>Nagrania</a>
     <a href="#odcinki" data-tab="database"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>Baza odcinków</a>
@@ -78,6 +79,16 @@
   </div>
 
   <main id="view-measure">
+    <div id="nav-bar" hidden>
+      <span id="nav-bar-arrow" aria-hidden="true"></span>
+      <a href="#nawigacja" role="status">
+        <strong id="nav-bar-title"></strong>
+        <span id="nav-bar-details"></span>
+      </a>
+      <button id="nav-bar-recalculate" type="button" hidden>Przelicz</button>
+      <button id="nav-bar-voice" type="button" aria-label="Komunikaty głosowe">🔊</button>
+      <button id="nav-bar-close" type="button" aria-label="Zakończ nawigację">✕</button>
+    </div>
     <div id="screens"></div>
     <div id="dots" role="group" aria-label="Ekrany" hidden></div>
   </main>
@@ -93,6 +104,7 @@
   <template id="speed-template">
       <section class="panel current">
         <h1>Prędkość</h1>
+        <div class="limit-sign" role="img" aria-label="Ograniczenie prędkości nieznane" hidden>?</div>
         <div class="gauge">
           <div class="dial">
             <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -161,6 +173,46 @@
     </button>
     <button class="toggle" data-action="toggle" type="button" disabled>START</button>
   </template>
+
+  <main id="view-navigation" hidden>
+    <div class="column">
+      <form id="nav-form" role="search">
+        <input id="nav-query" type="text" inputmode="search" enterkeyhint="search" maxlength="120" autocomplete="off" placeholder="Dokąd? Adres lub nazwa miejsca" aria-label="Cel podróży">
+      </form>
+      <p id="nav-state" class="preview" role="status"></p>
+      <ul id="nav-results"></ul>
+      <div id="nav-trip" class="column" hidden>
+        <div class="card">
+          <strong id="nav-destination"></strong>
+          <p id="nav-details" class="note"></p>
+          <p id="nav-summary"></p>
+          <p id="nav-sections" class="note"></p>
+        </div>
+        <a class="action primary" href="#pomiar">Jedź — pokaż ekran pomiaru</a>
+        <div class="map-box"><div id="nav-map" class="map"></div></div>
+        <button id="nav-add-map" class="action" type="button">Dodaj ekran z mapą</button>
+        <div class="row">
+          <button id="nav-recalculate" class="action" type="button">Przelicz trasę</button>
+          <button id="nav-end" class="action danger" type="button">Zakończ</button>
+        </div>
+      </div>
+      <section class="group">
+        <label class="item">
+          <span>Komunikaty głosowe<small>Manewry i odcinkowe pomiary na trasie</small></span>
+          <input id="setting-voice" class="switch" type="checkbox" role="switch">
+        </label>
+        <label class="item">
+          <span>Automatyczne przeliczanie<small>Po zjechaniu z trasy, gdy jest internet</small></span>
+          <input id="setting-reroute" class="switch" type="checkbox" role="switch">
+        </label>
+        <p id="voice-state" class="preview" role="status"></p>
+        <button id="voice-test" class="action" type="button">Sprawdź głos</button>
+      </section>
+
+      <p class="note">Wpisany tekst i przybliżone położenie trafiają do wyszukiwarki <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>, a dokładne położenie i cel do serwera tras <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS (OSRM)</a>. Dane: © autorzy <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">popraw mapę</a>.</p>
+      <p class="note">Trasa nie uwzględnia korków ani tymczasowych utrudnień. Obowiązują znaki. Cel ustawiaj przed jazdą lub niech zrobi to pasażer.</p>
+    </div>
+  </main>
 
   <main id="view-history" hidden>
     <p id="history-empty" class="note" hidden>Brak zapisanych pomiarów. Naciśnij START, a po STOP trasa pojawi się tutaj.</p>
@@ -278,6 +330,26 @@
         </select>
       </div>
       <button id="alert-test" class="action" type="button">Sprawdź sygnał</button>
+    </section>
+
+    <section class="group">
+      <h2>Ograniczenia prędkości</h2>
+      <label class="item">
+        <span>Pokazuj ograniczenie<small>Znak przy prędkości i na nagraniu</small></span>
+        <input id="setting-limits" class="switch" type="checkbox" role="switch">
+      </label>
+      <div class="item">
+        <span>Sygnał po przekroczeniu</span>
+        <select id="setting-tolerance" aria-label="Sygnał po przekroczeniu">
+          <option value="-1">Wyłączony</option>
+          <option value="0">O ponad 0 km/h</option>
+          <option value="5">O ponad 5 km/h</option>
+          <option value="10">O ponad 10 km/h</option>
+          <option value="20">O ponad 20 km/h</option>
+        </select>
+      </div>
+      <p id="limits-state" class="preview" role="status"></p>
+      <p class="hint">Dane OpenStreetMap pobierane z internetu (overpass-api.de) dla okolicy, w której jedziesz — serwer otrzymuje przybliżone położenie. Pobrane obszary są pamiętane. „?” oznacza brak lub niepewne dane. Dane mogą być błędne i nie uwzględniają tymczasowych ograniczeń — zawsze obowiązują znaki.</p>
     </section>
 
     <section class="group">
@@ -426,7 +498,12 @@
   <script src="alerts.js"></script>
   <script src="database.js"></script>
   <script src="dashboard.js"></script>
+  <script src="limits.js"></script>
+  <script src="speedlimit.js"></script>
+  <script src="nav.js"></script>
+  <script src="speech.js"></script>
   <script src="measure.js"></script>
+  <script src="navigation.js"></script>
   <script src="videostore.js"></script>
   <script src="recorder.js"></script>
   <script src="recordings.js"></script>

@@ -249,6 +249,28 @@ main {
 .dial svg { width: 100%; height: 100%; }
 .track { stroke: var(--surface-2); stroke-width: 9; stroke-linecap: round; }
 .ticks { stroke: var(--muted); stroke-width: 7; opacity: 0.45; }
+/* Znak ograniczenia prędkości w rogu modułu */
+.current { position: relative; }
+.limit-sign {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: clamp(34px, 24cqmin, 76px);
+  aspect-ratio: 1;
+  border: clamp(4px, 2.8cqmin, 8px) solid #d4202c;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  font-size: clamp(0.85rem, 10cqmin, 2rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.limit-sign.unknown { border-color: #8a8f9c; color: #5d657a; }
+.speed-value.over { color: var(--error); }
 .shared-defs { position: absolute; width: 0; height: 0; }
 .gauge-value { stroke-width: 9; stroke-linecap: round; opacity: 0; transition: stroke-dasharray 0.5s ease-out; }
 .stop-a { stop-color: var(--gold); }
@@ -344,7 +366,7 @@ main {
 
 /* ---------- Listy: historia, nagrania, baza ---------- */
 
-#view-history, #view-settings, #view-database, #view-recordings { overflow-y: auto; }
+#view-history, #view-settings, #view-database, #view-recordings, #view-navigation { overflow-y: auto; }
 #trip-list, #clip-list, #local-list { list-style: none; }
 #trip-list { max-width: 640px; margin: 0 auto; }
 
@@ -370,7 +392,7 @@ button.trip { width: 100%; text-align: left; }
 .column > * { flex: none; }
 .column h2 { margin-top: 10px; text-align: center; }
 /* Zapas na końcu listy, żeby dolna belka telefonu nie przykrywała przycisków */
-#view-settings .column::after, #view-database .column::after, #view-recordings .column::after {
+#view-settings .column::after, #view-database .column::after, #view-recordings .column::after, #view-navigation > .column::after {
   content: "";
   flex: none;
   height: calc(72px + var(--bottom));
@@ -431,6 +453,34 @@ input[type="text"], input[type="number"] {
   color: var(--text);
   text-decoration: none;
 }
+
+/* ---------- Nawigacja ---------- */
+
+#nav-form input { width: 100%; }
+#nav-results { list-style: none; }
+#nav-results:empty { display: none; }
+#nav-map { position: absolute; }
+#view-navigation .map-box { height: 38vh; min-height: 180px; }
+#view-navigation .card { margin: 0; }
+
+#nav-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 calc(14px + var(--right)) 6px calc(14px + var(--left));
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+#nav-bar.off { border-color: var(--error); }
+#nav-bar-arrow { flex: none; min-width: 1.2em; font-size: 2rem; line-height: 1; text-align: center; color: var(--gold); }
+#nav-bar a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
+#nav-bar strong { display: block; font-size: 1rem; line-height: 1.25; }
+#nav-bar a span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.78rem; color: var(--muted); }
+#nav-bar button { flex: none; min-width: 40px; min-height: 40px; padding: 0 10px; }
 
 /* ---------- Konfiguracja ---------- */
 
@@ -777,6 +827,8 @@ body.flash::after {
   #view-measure { padding-top: calc(8px + var(--top)); padding-bottom: calc(8px + var(--bottom)); }
   body:not(.docked) #view-measure { padding-top: 0; }
   .screen { padding-left: calc(8px + var(--left)); padding-right: calc(8px + var(--right)); }
+  #nav-bar { margin-left: calc(8px + var(--left)); margin-right: calc(8px + var(--right)); padding-top: 2px; padding-bottom: 2px; }
+  #nav-bar strong { font-size: 0.92rem; }
   .panel { padding: 6px 10px; }
   .current h1 { display: none; }
   .average h2 { font-size: 0.64rem; }

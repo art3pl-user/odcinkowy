@@ -12,6 +12,7 @@
     end: [[990, 0, 0.2], [660, 0.24, 0.5]],
     abandon: [[330, 0, 0.5]],
     impact: [[1200, 0, 0.15], [1200, 0.2, 0.15], [1200, 0.4, 0.4]],
+    speeding: [[1050, 0, 0.12], [1050, 0.18, 0.12]],
   };
 
   let audio = null;
@@ -99,6 +100,11 @@
       } else {
         hide();
       }
+    },
+    // Przekroczenie prędkości: bez baneru i błysku, czerwona jest sama prędkość
+    speeding() {
+      if (!sound('speeding')) UI.toast('Dotknij ekranu, aby włączyć dźwięk');
+      if (navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(200);
     },
     // Po utracie GPS chowamy komunikaty o odcinkach, ale nie o uderzeniu
     hideSections() {
