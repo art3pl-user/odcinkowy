@@ -45,6 +45,7 @@
     put: (clip) => run('clips', 'readwrite', (tx) => tx.objectStore('clips').put(clip)),
     get: (id) => run('clips', 'readonly', (tx) => tx.objectStore('clips').get(id)),
     all: () => run('clips', 'readonly', (tx) => tx.objectStore('clips').getAll()),
+    // Usunięcie na życzenie użytkownika
     remove: (id) => run(['clips', 'chunks'], 'readwrite', (tx) => {
       tx.objectStore('clips').delete(id);
       tx.objectStore('chunks').delete(range(id));
@@ -64,6 +65,18 @@
       };
     }),
 
+    // Zasada: automat nigdy nie usuwa zachowanego nagrania. Sprawdzenie i usunięcie
+    // są w jednej transakcji, więc "Zachowaj" naciśnięte w tej chwili też chroni klip.
+    removeFromLoop: (id) => run(['clips', 'chunks'], 'readwrite', (tx) => {
+      const clips = tx.objectStore('clips');
+      const request = clips.get(id);
+      request.onsuccess = () => {
+        if (!request.result || request.result.saved) return;
+        clips.delete(id);
+        tx.objectStore('chunks').delete(range(id));
+      };
+    }),
+
     // Pętla trzyma co najmniej keepMs ostatnich niezachowanych nagrań. Liczymy czas,
     // nie liczbę plików, więc kilka krótkich klipów nie wypchnie dłuższego.
     async prune(keepMs) {
@@ -72,7 +85,7 @@
         .sort((a, b) => b.startedAt - a.startedAt);
       let kept = 0;
       for (const clip of loop) {
-        if (kept >= keepMs) await api.remove(clip.id);
+        if (kept >= keepMs) await api.removeFromLoop(clip.id);
         else kept += clip.endedAt - clip.startedAt;
       }
     },

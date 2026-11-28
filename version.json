@@ -1,7 +1,9 @@
 {
-  "version": "2.3.1",
+  "version": "2.4.0",
   "date": "2026-11-28",
   "notes": [
-    "Poprawka edytora: te same moduły mogą być na kilku ekranach, a dodanie na jednym nie usuwa ich z innego"
+    "Nagrania mają osobne listy: „W pętli” i „Zapisane”",
+    "Zapisane nagrania nie są usuwane automatycznie — usuwasz je tylko ręcznie",
+    "Mniejsze napisy na obrazie z kamery: prędkość, średnia, data i współrzędne w jednej linii"
   ]
 }

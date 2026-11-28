@@ -60,9 +60,13 @@
     const unit = Math.min(width, height) / 18;
     const lines = [
       { size: unit * 1.2, text: Date.now() < impactLabel.until ? impactLabel.text : '' },
-      { size: unit * 1.7, text: showSpeed ? data.speed + ' km/h    średnia ' + data.average + ' km/h' : '' },
-      { size: unit * 0.85, text: data.measurement },
-      { size: unit * 0.75, text: data.date + (data.position ? '    ' + data.position : '') },
+      { size: unit * 0.75, text: data.measurement },
+      { size: unit * 0.75, text: [
+        showSpeed ? data.speed + ' km/h' : '',
+        showSpeed ? 'średnia ' + data.average + ' km/h' : '',
+        data.date,
+        data.position,
+      ].filter(Boolean).join('    ') },
     ].filter((line) => line.text);
     const barHeight = lines.reduce((sum, line) => sum + line.size * 1.25, unit * 0.5);
 
@@ -264,7 +268,7 @@
   function save() {
     if (!current) return;
     protect();
-    UI.toast('Nagranie zostanie zachowane — znajdziesz je w zakładce Nagrania');
+    UI.toast('Nagranie zostanie zachowane — znajdziesz je w Nagrania → Zapisane');
   }
 
   // Zwraca false, gdy nic nie jest nagrywane

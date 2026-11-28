@@ -206,6 +206,10 @@
           <button id="clip-delete" class="action danger" type="button">Usuń</button>
         </div>
       </div>
+      <div class="segmented two" role="group" aria-label="Rodzaj nagrań">
+        <button type="button" data-clips="loop" aria-pressed="true">W pętli</button>
+        <button type="button" data-clips="saved" aria-pressed="false">Zapisane</button>
+      </div>
       <p id="clips-info" class="note"></p>
       <ul id="clip-list"></ul>
     </div>
@@ -319,7 +323,7 @@
         <button id="impact-info" class="info" type="button" aria-label="Jak działa wykrywanie uderzenia">i</button>
       </div>
       <p id="recording-state" class="preview" role="status"></p>
-      <p class="hint">Starsze nagrania są usuwane, chyba że naciśniesz „Zapisz” przy podglądzie lub „Zachowaj” w zakładce Nagrania. Nagrywanie zatrzymuje się po zminimalizowaniu aplikacji.</p>
+      <p class="hint">Pętla usuwa tylko najstarsze niezapisane nagrania. Zapisane przyciskiem „Zapisz” lub „Zachowaj” oraz po wykryciu uderzenia trafiają do Nagrania → Zapisane i usuwasz je wyłącznie ręcznie. Nagrywanie zatrzymuje się po zminimalizowaniu aplikacji.</p>
     </section>
 
     <section class="group">

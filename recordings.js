@@ -1,4 +1,4 @@
-// Zakładka "Nagrania": odtwarzanie, zapis w telefonie i usuwanie.
+// Zakładka "Nagrania": pętla i zapisane, odtwarzanie, zapis w telefonie i usuwanie.
 (function (root) {
   'use strict';
 
@@ -7,9 +7,12 @@
   const panel = el('clip-panel');
   const keepButton = el('clip-keep');
   const deleteButton = el('clip-delete');
+  const tabs = document.querySelectorAll('[data-clips]');
 
   let selected = null;     // { clip, file, url }
   let request = 0;
+  let tab = 'loop';        // loop: nagrania w pętli, saved: zapisane
+  let listed = 0;          // numer odświeżenia listy, spóźnione odczyty pomijamy
 
   const megabytes = (bytes) => (bytes / 1e6).toFixed(0) + ' MB';
   const title = (clip) => UI.date(clip.startedAt) + ', ' + UI.clock(clip.startedAt);
@@ -47,8 +50,9 @@
   }
 
   function showSelected() {
+    delete keepButton.dataset.confirm;
     el('clip-title').textContent = title(selected.clip) + ' · ' + details(selected.clip);
-    keepButton.textContent = selected.clip.saved ? 'Nie zachowuj' : 'Zachowaj';
+    keepButton.textContent = selected.clip.saved ? 'Przenieś do pętli' : 'Zachowaj';
   }
 
   async function select(clip) {
@@ -72,6 +76,7 @@
 
   async function refresh() {
     if (el('view-recordings').hidden) return;
+    const mine = ++listed;
     let clips;
     try {
       clips = await VideoStore.all();
@@ -80,16 +85,31 @@
       el('clips-info').textContent = 'Nie można odczytać pamięci telefonu.';
       return;
     }
+    if (mine !== listed) return;
     const active = Recorder.activeId();
+    // Trwający klip pokażemy po zakończeniu
+    const running = clips.find((c) => c.id === active);
     clips = clips.filter((c) => c.finished && c.id !== active).sort((a, b) => b.startedAt - a.startedAt);
+    const groups = { loop: clips.filter((c) => !c.saved), saved: clips.filter((c) => c.saved) };
+    for (const button of tabs) {
+      const key = button.dataset.clips;
+      button.textContent = (key === 'saved' ? 'Zapisane' : 'W pętli') + ' (' + groups[key].length + ')';
+      button.setAttribute('aria-pressed', String(key === tab));
+    }
+    const shown = groups[tab];
 
-    const total = clips.reduce((sum, c) => sum + c.size, 0);
-    el('clips-info').textContent = clips.length
-      ? 'Nagrań: ' + clips.length + ' · ' + megabytes(total) +
-        (active ? ' · trwające pojawi się po zakończeniu klipu' : '')
-      : (active ? 'Trwa pierwszy klip — pojawi się po jego zakończeniu.' : 'Brak nagrań. Włącz nagrywanie w Konfiguracji.');
+    const total = shown.reduce((sum, c) => sum + c.size, 0);
+    const pending = running && (tab === 'saved') === Boolean(running.saved);
+    const empty = tab === 'saved'
+      ? 'Brak zapisanych nagrań. Naciśnij „Zapisz” przy kamerze lub mapie albo „Zachowaj” przy nagraniu w pętli.'
+      : 'Brak nagrań w pętli.' + (active ? '' : ' Nagrywanie włączysz w Konfiguracji.');
+    el('clips-info').textContent = [
+      shown.length ? 'Nagrań: ' + shown.length + ' · ' + megabytes(total) : (pending ? '' : empty),
+      pending ? 'Trwające nagranie pojawi się tutaj po zakończeniu klipu.' : '',
+      tab === 'saved' && shown.length ? 'Zapisane nagrania usuwasz tylko ręcznie.' : '',
+    ].filter(Boolean).join(' · ');
 
-    el('clip-list').replaceChildren(...clips.map((clip) => {
+    el('clip-list').replaceChildren(...shown.map((clip) => {
       const button = node('button', 'trip');
       button.type = 'button';
       button.append(
@@ -126,13 +146,32 @@
     link.remove();
   });
 
+  for (const button of tabs) {
+    button.addEventListener('click', () => {
+      tab = button.dataset.clips;
+      close();
+      refresh();
+    });
+  }
+
   keepButton.addEventListener('click', async () => {
     if (!selected) return;
     const { clip } = selected;
+    // Po przeniesieniu do pętli automat może usunąć nagranie, więc pytamy drugi raz
+    if (clip.saved && !keepButton.dataset.confirm) {
+      keepButton.dataset.confirm = '1';
+      keepButton.textContent = 'Na pewno? Pętla może je usunąć';
+      return;
+    }
     try {
       await VideoStore.update(clip.id, { saved: !clip.saved });
       clip.saved = !clip.saved;
-      showSelected();
+      if (clip.saved) navigator.storage?.persist?.().catch(() => {});
+      // Nagranie przechodzi do drugiej listy — pokazujemy ją razem z nim
+      if (selected?.clip === clip) {
+        tab = clip.saved ? 'saved' : 'loop';
+        showSelected();
+      }
       refresh();
     } catch (err) {
       console.error(err);

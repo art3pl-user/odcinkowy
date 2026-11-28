@@ -738,6 +738,7 @@ body.flash::after {
 .editor-main, .editor-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 480px; margin: 0 auto; }
 .editor-main { text-align: center; }
 .segmented.two { grid-template-columns: repeat(2, 1fr); }
+#view-recordings .segmented button { font-weight: 700; }
 .editor-screens { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
 #editor-tabs { display: flex; gap: 6px; }
 .editor-screens button { width: 40px; height: 40px; }
