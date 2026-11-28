@@ -191,6 +191,48 @@
     return result.sort((a, b) => a.from - b.from);
   }
 
+  // ---------- Ulubione i ostatnie cele ----------
+
+  const MAX_RECENT = 8;
+  const MAX_FAVORITES = 20;
+  const SPECIAL = ['Dom', 'Praca'];     // po jednym miejscu, zawsze na początku
+
+  const samePlace = (a, b) => Math.abs(a.lat - b.lat) < 0.0002 && Math.abs(a.lon - b.lon) < 0.0003;
+
+  const plain = ({ name, details, lat, lon }) => ({ name, details: details || '', lat, lon });
+
+  // Z zapisanych danych bierzemy tylko poprawne wpisy
+  function cleanPlaces(saved) {
+    const list = (items, max) => (Array.isArray(items) ? items : [])
+      .filter((p) => p && typeof p.name === 'string' && Number.isFinite(p.lat) && Number.isFinite(p.lon))
+      .slice(0, max)
+      .map((p) => ({ ...plain(p), ...(SPECIAL.includes(p.label) && { label: p.label }) }));
+    return { favorites: list(saved?.favorites, MAX_FAVORITES), recent: list(saved?.recent, MAX_RECENT) };
+  }
+
+  const addRecent = (places, place) => ({
+    ...places,
+    recent: [plain(place), ...places.recent.filter((p) => !samePlace(p, place))].slice(0, MAX_RECENT),
+  });
+
+  const findFavorite = (places, place) => places.favorites.find((p) => samePlace(p, place)) || null;
+
+  const removeFavorite = (places, place) => ({
+    ...places, favorites: places.favorites.filter((p) => !samePlace(p, place)),
+  });
+
+  // label: 'Dom', 'Praca' albo '' dla zwykłego ulubionego. Zwraca null, gdy brak miejsca.
+  function addFavorite(places, place, label) {
+    const others = places.favorites.filter((p) => !samePlace(p, place) && !(label && p.label === label));
+    if (others.length >= MAX_FAVORITES) return null;
+    const rank = (p) => (p.label ? SPECIAL.indexOf(p.label) : SPECIAL.length);
+    const favorites = [...others, { ...plain(place), ...(label && { label }) }];
+    return { ...places, favorites: favorites.sort((a, b) => rank(a) - rank(b)) };
+  }
+
+  // Ostatnie cele bez tych, które i tak są w ulubionych
+  const recentOnly = (places) => places.recent.filter((p) => !findFavorite(places, p));
+
   // ---------- Komunikaty głosowe ----------
 
   const FAST_KMH = 70;           // od tej prędkości zapowiadamy wcześniej
@@ -256,7 +298,10 @@
     };
   }
 
-  const api = { spokenDistance, createAnnouncer, searchUrl, places, routeUrl, instruction, route, measure, progress, onRoute, LOST_M };
+  const api = {
+    cleanPlaces, addRecent, addFavorite, removeFavorite, findFavorite, recentOnly, samePlace,
+    spokenDistance, createAnnouncer, searchUrl, places, routeUrl, instruction, route, measure, progress, onRoute, LOST_M,
+  };
 
   if (typeof module !== 'undefined') module.exports = api;
   else root.Nav = api;

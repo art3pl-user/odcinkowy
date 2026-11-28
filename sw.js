@@ -1,6 +1,6 @@
 // Działanie offline i aktualizacje. Każda wersja ma własny komplet plików,
 // więc aplikacja nigdy nie miesza starych i nowych.
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 const CACHE = 'odcinkowy-' + VERSION;
 const FILES = [
   './',
@@ -23,6 +23,7 @@ const FILES = [
   'speedlimit.js',
   'nav.js',
   'speech.js',
+  'places.js',
   'measure.js',
   'navigation.js',
   'videostore.js',

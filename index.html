@@ -85,9 +85,9 @@
         <strong id="nav-bar-title"></strong>
         <span id="nav-bar-details"></span>
       </a>
-      <button id="nav-bar-recalculate" type="button" hidden>Przelicz</button>
-      <button id="nav-bar-voice" type="button" aria-label="Komunikaty głosowe">🔊</button>
-      <button id="nav-bar-close" type="button" aria-label="Zakończ nawigację">✕</button>
+      <button id="nav-bar-recalculate" class="nav-recalculate" type="button" hidden>Przelicz</button>
+      <button class="nav-voice" type="button" aria-label="Komunikaty głosowe">🔊</button>
+      <button class="nav-close" type="button" aria-label="Zakończ nawigację">✕</button>
     </div>
     <div id="screens"></div>
     <div id="dots" role="group" aria-label="Ekrany" hidden></div>
@@ -157,6 +157,50 @@
     </div>
   </template>
 
+  <template id="limit-template">
+    <section class="panel limit">
+      <h2>Ograniczenie</h2>
+      <div class="limit-box"><div class="limit-sign unknown" role="img" aria-label="Ograniczenie prędkości nieznane">?</div></div>
+      <a class="limit-off action" href="#konfiguracja">Włącz ograniczenia</a>
+    </section>
+  </template>
+
+  <template id="turn-template">
+    <section class="panel turn">
+      <div class="turn-main"><span class="turn-arrow" aria-hidden="true"></span><strong class="turn-distance"></strong></div>
+      <p class="turn-text" role="status"></p>
+      <p class="turn-details"></p>
+      <div class="turn-buttons">
+        <button class="nav-recalculate" type="button">Przelicz</button>
+        <button class="nav-voice" type="button" aria-label="Komunikaty głosowe">🔊</button>
+        <button class="nav-close" type="button" aria-label="Zakończ nawigację">✕</button>
+      </div>
+      <button class="turn-empty action" type="button">Wybierz cel</button>
+    </section>
+  </template>
+
+  <template id="search-template">
+    <section class="panel search">
+      <button class="search-open" type="button">🔍 Dokąd?</button>
+      <p class="search-current"></p>
+    </section>
+  </template>
+
+  <template id="assistant-template">
+    <section class="panel assistant" data-state="idle">
+      <h2 class="assistant-title">Asystent odcinka</h2>
+      <p class="value assistant-value"></p>
+      <p class="assistant-label"></p>
+      <p class="assistant-details"></p>
+    </section>
+  </template>
+
+  <template id="places-template">
+    <section class="panel places">
+      <div class="places-list"></div>
+    </section>
+  </template>
+
   <!-- Źródło obrazu i płótno nagrania: poza układem, bo przenoszenie zatrzymałoby wideo -->
   <div id="camera-source" aria-hidden="true">
     <video id="camera-video" muted playsinline></video>
@@ -187,6 +231,7 @@
           <p id="nav-details" class="note"></p>
           <p id="nav-summary"></p>
           <p id="nav-sections" class="note"></p>
+          <button id="nav-favorite" class="action" type="button">☆ Dodaj do ulubionych</button>
         </div>
         <a class="action primary" href="#pomiar">Jedź — pokaż ekran pomiaru</a>
         <div class="map-box"><div id="nav-map" class="map"></div></div>
@@ -196,6 +241,8 @@
           <button id="nav-end" class="action danger" type="button">Zakończ</button>
         </div>
       </div>
+      <div id="nav-places" class="places-list"></div>
+
       <section class="group">
         <label class="item">
           <span>Komunikaty głosowe<small>Manewry i odcinkowe pomiary na trasie</small></span>
@@ -474,6 +521,19 @@
     </div>
   </div>
 
+  <div id="search-overlay" role="dialog" aria-modal="true" aria-label="Szukaj celu" hidden>
+    <div class="column">
+      <form id="so-form" class="row" role="search">
+        <input id="so-query" type="text" inputmode="search" enterkeyhint="search" maxlength="120" autocomplete="off" placeholder="Dokąd? Adres lub miejsce" aria-label="Cel podróży">
+        <button id="so-close" type="button" aria-label="Zamknij">✕</button>
+      </form>
+      <p id="so-state" class="preview" role="status"></p>
+      <ul id="so-results"></ul>
+      <div id="so-places" class="places-list"></div>
+      <p class="note">Wpisany tekst i przybliżone położenie trafiają do wyszukiwarki Photon, a dokładne położenie i cel do serwera tras FOSSGIS. Dane: © autorzy OpenStreetMap. Cel ustawiaj przed jazdą lub niech zrobi to pasażer.</p>
+    </div>
+  </div>
+
   <div id="sheet" hidden>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <p id="sheet-title"></p>
@@ -502,6 +562,7 @@
   <script src="speedlimit.js"></script>
   <script src="nav.js"></script>
   <script src="speech.js"></script>
+  <script src="places.js"></script>
   <script src="measure.js"></script>
   <script src="navigation.js"></script>
   <script src="videostore.js"></script>

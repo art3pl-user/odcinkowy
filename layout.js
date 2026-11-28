@@ -9,6 +9,11 @@
     average: 'Średnia z odcinka',
     map: 'Mapa',
     camera: 'Kamera',
+    limit: 'Ograniczenie prędkości',
+    turn: 'Wskazówka skrętu',
+    search: 'Szukaj celu',
+    places: 'Ulubione i ostatnie cele',
+    assistant: 'Asystent odcinka',
     controls: 'Przyciski START/STOP',
   };
   // Każdy moduł może być na każdym ekranie, ale na jednym ekranie tylko raz.

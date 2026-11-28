@@ -1,10 +1,9 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "date": "2026-11-28",
   "notes": [
-    "Nawigacja: cel, trasa na mapie i wskazówki na ekranie pomiaru",
-    "Komunikaty głosowe i automatyczne przeliczanie trasy",
-    "Ograniczenie prędkości na drodze, po której jedziesz — włącz w Konfiguracji",
-    "Czerwona prędkość i sygnał po przekroczeniu o wybraną wartość"
+    "Nowe moduły w edytorze układu: Ograniczenie prędkości, Wskazówka skrętu i Szukaj celu",
+    "Asystent odcinka: ile do końca i jak jechać, by średnia zmieściła się w limicie",
+    "Ulubione i ostatnie cele, także jako moduł na ekranie"
   ]
 }

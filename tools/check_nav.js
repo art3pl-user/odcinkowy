@@ -88,4 +88,44 @@ assert.deepStrictEqual(ride(50, 350), ['Za 350 metrów skręć w prawo, Długa.'
 const withSection = ride(90, 1500, [{ from: 1200, section: { id: 'x', limit: 70 } }]).join(' ');
 assert.strictEqual(withSection.match(/odcinkowy pomiar/g).length, 1);
 assert(withSection.includes('Za 1 kilometr odcinkowy pomiar prędkości, ograniczenie 70'));
+// Ulubione i ostatnie cele
+const at = (name, lat) => ({ name, details: '', lat, lon: 21 });
+let places = N.cleanPlaces({ recent: [{ name: 'zly' }], favorites: 'x' });
+assert.deepStrictEqual(places, { favorites: [], recent: [] });
+for (let i = 0; i < 12; i++) places = N.addRecent(places, at('c' + i, 50 + i / 10));
+assert.strictEqual(places.recent.length, 8);
+places = N.addRecent(places, at('c5', 50.5));
+assert.deepStrictEqual([places.recent[0].name, places.recent.length], ['c5', 8], 'powtórka na początek');
+places = N.addFavorite(places, at('sklep', 49), '');
+places = N.addFavorite(places, at('c5', 50.5), 'Praca');
+places = N.addFavorite(places, at('mieszkanie', 48), 'Dom');
+assert.deepStrictEqual(places.favorites.map((p) => p.name), ['mieszkanie', 'c5', 'sklep']);
+places = N.addFavorite(places, at('nowe', 47), 'Dom');
+assert.deepStrictEqual(places.favorites.filter((p) => p.label === 'Dom').map((p) => p.name), ['nowe']);
+assert(!N.recentOnly(places).some((p) => p.name === 'c5'), 'ulubione nie powtarza się w ostatnich');
+assert(!N.findFavorite(N.removeFavorite(places, at('c5', 50.5)), at('c5', 50.5)));
+assert.deepStrictEqual(N.cleanPlaces(JSON.parse(JSON.stringify(places))), places);
+
+// Asystent odcinka: 2 km z limitem 100 (72 s)
+const S = require('../sections.js');
+const advise = (travelled, seconds, limit = 100) => S.advice({ limit, travelled, remaining: 2000 - travelled, seconds });
+assert.deepStrictEqual([advise(0, 0).status, advise(0, 0).targetKmh], ['ok', 100]);
+assert.strictEqual(advise(1000, 40).status, 'ok');
+const slow = advise(1000, 30);               // średnia 120: na resztę zostają 42 s
+assert.deepStrictEqual([slow.status, slow.targetKmh, Math.round(slow.averageKmh)], ['slow', 85, 120]);
+assert.deepStrictEqual([advise(1000, 20).status, advise(1000, 20).targetKmh], ['slow', 69]);
+assert.strictEqual(advise(1000, 10).status, 'lost', 'potrzebne byłoby mniej niż 60% limitu');
+assert.strictEqual(advise(1800, 40).status, 'lost', 'za wolno trzeba by jechać');
+assert.strictEqual(advise(1900, 80).status, 'ok', 'czas minął, ale średnia jest w limicie');
+assert.strictEqual(advise(1500, 80, null).status, 'nolimit');
+for (let t = 1; t < 200; t++) {
+  for (let d = 0; d <= 2000; d += 100) {
+    const a = advise(d, t);
+    assert(a.targetKmh === null || a.targetKmh <= 100, 'podpowiedź powyżej limitu');
+    if (a.status === 'slow') {
+      const average = 2000 / (t + (2000 - d) / (a.targetKmh / 3.6)) * 3.6;
+      assert(average <= 100.001, 'podpowiedź nie mieści średniej w limicie');
+    }
+  }
+}
 console.log('Nawigacja: OK');

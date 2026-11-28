@@ -23,6 +23,7 @@
   let savedAt = 0;
   let correction = Storage_.loadCorrection();
   let ready = false;       // START działa dopiero po ekranie startowym
+  let zone = { inside: null, upcoming: null };   // położenie względem odcinków pomiarowych
 
   const maps = new Map();  // element mapy na ekranie → mapa Leaflet i jej stan
   let routeOnMap = [];     // punkty ostatniego pomiaru pokazane na mapie
@@ -55,6 +56,7 @@
     if (!fresh) SpeedLimit.clear();
     SpeedLimit.check(speed);
     showLimit();
+    showAssistant(fresh);
     // Łuk zegara: pełny przy GAUGE_MAX km/h
     const part = Math.min(1, (speed || 0) / GAUGE_MAX);
     each('speed', '.gauge-value', (arc) => {
@@ -76,19 +78,69 @@
     if (receivedAt && !fresh) {
       setStatus('Brak sygnału GPS', true);
       Alerts.hideSections();
+      zone = { ...zone, upcoming: null };
     }
   }
 
-  // Znak ograniczenia przy prędkości i czerwone cyfry po przekroczeniu
+  // Znak ograniczenia: w module ograniczenia i w rogu prędkości; czerwone cyfry po przekroczeniu
   function showLimit() {
     const { enabled, limit, over } = SpeedLimit.current();
-    each('speed', '.limit-sign', (sign) => {
-      sign.hidden = !enabled;
+    const paint = (sign, visible) => {
+      sign.hidden = !visible;
       sign.textContent = limit ?? '?';
       sign.classList.toggle('unknown', limit === null);
+      sign.classList.toggle('over', over);
       sign.setAttribute('aria-label', 'Ograniczenie prędkości ' + (limit === null ? 'nieznane' : limit + ' km/h'));
-    });
+    };
+    // Gdy ekran ma osobny moduł ograniczenia, nie powtarzamy znaku przy prędkości
+    each('speed', '.limit-sign', (sign) => paint(sign,
+      enabled && !sign.closest('.screen').querySelector('[data-instance="limit"]')));
+    each('limit', '.limit-sign', (sign) => paint(sign, enabled));
+    each('limit', '.limit-off', (link) => { link.hidden = enabled; });
     each('speed', '.speed-value', (value) => value.classList.toggle('over', over));
+  }
+
+  // Moduł "Asystent odcinka": ile do końca i jak jechać, by średnia zmieściła się w limicie
+  function showAssistant(fresh) {
+    const boxes = Dashboard.all('assistant');
+    if (!boxes.length) return;
+    const view = { state: 'idle', title: 'Asystent odcinka', value: '', label: 'Poza odcinkiem pomiarowym', details: '' };
+    const { inside, upcoming } = zone;
+    const shown = (kmh) => UI.speed(Route.corrected(kmh, correction));
+    if (!fresh) {
+      view.label = 'Brak sygnału GPS';
+    } else if (inside) {
+      const { limit } = inside.section;
+      const { status, averageKmh, targetKmh } = Sections.advice({ ...inside, limit });
+      view.state = status;
+      view.title = 'Do końca ' + (inside.estimated ? 'ok. ' : '') + UI.distance(inside.remaining);
+      view.details = 'Średnia ' + (averageKmh === null ? '--' : shown(averageKmh)) +
+        (limit ? ' · limit ' + limit : '');
+      if (status === 'ok') {
+        view.value = String(limit);
+        view.label = 'Jedź zgodnie z limitem';
+      } else if (status === 'slow') {
+        view.value = shown(targetKmh);
+        view.label = 'Jedź najwyżej';
+      } else if (status === 'lost') {
+        view.value = '!';
+        view.label = 'Średnia powyżej limitu — nie da się jej już wyrównać. Zwolnij do przepisowej prędkości.';
+      } else {
+        view.value = averageKmh === null ? '--' : shown(averageKmh);
+        view.label = 'Brak limitu w bazie — Twoja średnia';
+      }
+    } else if (upcoming) {
+      view.state = 'ahead';
+      view.title = 'Odcinek za ' + UI.distance(upcoming.distance);
+      view.value = upcoming.section.limit ? String(upcoming.section.limit) : '';
+      view.label = upcoming.section.limit ? 'Limit na odcinku' : upcoming.section.name;
+    }
+    for (const box of boxes) {
+      box.dataset.state = view.state;
+      for (const key of ['title', 'value', 'label', 'details']) {
+        box.querySelector('.assistant-' + key).textContent = view[key];
+      }
+    }
   }
 
   // ---------- Mapa ----------
@@ -105,6 +157,8 @@
   function layoutChanged() {
     showControls();
     showStatus();
+    // Asystent pokazuje to samo co stały baner na odcinku
+    document.body.classList.toggle('assistant-shown', Boolean(Dashboard.current('assistant')));
     render();
     // Na ekranie bez kamery przycisk "Zapisz" leży na mapie
     for (const box of Dashboard.all('map')) {
@@ -262,6 +316,8 @@
   // więc dopisujemy go do pomiaru przed bieżącym odczytem.
   function watchSections(fix) {
     const result = watcher.update(fix, Storage_.settings().approachM);
+    // Odczyt bez ruchu nie mówi nic o odcinku przed nami
+    zone = { inside: result.inside, upcoming: result.idle ? zone.upcoming : result.upcoming };
     for (const event of result.events) {
       if (event.type === 'start' && Storage_.settings().auto) {
         if (trip) {

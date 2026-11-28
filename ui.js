@@ -16,6 +16,11 @@
       return h ? h + ':' + rest : rest;
     },
 
+    // Krótki zapis odległości: "350 m", "1,4 km", "26 km"
+    distance: (m) => (m >= 10000 ? Math.round(m / 1000) + ' km'
+      : m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km'
+        : Math.round(m / 10) * 10 + ' m'),
+
     km: (meters) => (meters / 1000).toFixed(2).replace('.', ',') + ' km',
     speed: (kmh) => (kmh === null ? '--' : String(Math.round(kmh))),
     date: (t) => new Date(t).toLocaleDateString('pl-PL'),

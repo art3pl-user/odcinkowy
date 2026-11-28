@@ -12,6 +12,9 @@
   const REARM_M = 500;           // po oddaleniu się ostrzegamy od nowa
   const ODOMETER_STEP_M = 30;    // krok licznika drogi (odporny na drgania GPS)
 
+  const MIN_ADVICE = 0.6;        // niższej części limitu nie podpowiadamy
+  const MIN_SAMPLE_S = 5;        // wcześniej średnia jest przypadkowa
+
   const RAD = Math.PI / 180;
 
   // Położenie punktu b względem a w metrach (x na wschód, y na północ)
@@ -112,7 +115,9 @@
       if (best) {
         if (inside) events.push({ type: 'abandon', section: inside.section, at: best.at });
         passed.set(best.section.id, b.t);
-        inside = { section: best.section, travelled: 0, anchor: best.at, endWarned: false };
+        inside = {
+          section: best.section, enteredAt: best.at.t, travelled: 0, anchor: best.at, endWarned: false,
+        };
         events.push({ type: 'start', section: best.section, at: best.at });
       }
     }
@@ -183,11 +188,37 @@
     };
 
     function status(fix) {
-      return inside ? { section: inside.section, distanceToEnd: distance(fix, inside.section.end) } : null;
+      if (!inside) return null;
+      const distanceToEnd = distance(fix, inside.section.end);
+      const travelled = inside.travelled + distance(inside.anchor, fix);
+      // Długość z bazy uwzględnia zakręty; w linii prostej to tylko dolna granica
+      const { lengthM } = inside.section;
+      return {
+        section: inside.section,
+        distanceToEnd,
+        travelled,
+        remaining: lengthM ? Math.max(lengthM - travelled, distanceToEnd) : distanceToEnd,
+        estimated: !lengthM,
+        seconds: Math.max(0, (fix.t - inside.enteredAt) / 1000),
+      };
     }
   }
 
-  const api = { createWatcher, normalize, distance, bearing, angle, PASS_RADIUS_M };
+  // Jak jechać do końca odcinka, żeby średnia zmieściła się w limicie.
+  // status: ok (z limitem), slow (wolniej), lost (nie da się wyrównać), nolimit.
+  // Podpowiadana prędkość nigdy nie przekracza limitu.
+  function advice({ limit, travelled, remaining, seconds }) {
+    const averageKmh = seconds >= MIN_SAMPLE_S ? travelled / seconds * 3.6 : null;
+    if (!limit) return { status: 'nolimit', averageKmh, targetKmh: null };
+    const left = (travelled + remaining) / (limit / 3.6) - seconds;
+    // left <= 0: minęło już tyle czasu, że średnia zmieści się przy każdej prędkości
+    const needed = left > 0 ? remaining / left * 3.6 : Infinity;
+    if (averageKmh === null || needed >= limit) return { status: 'ok', averageKmh, targetKmh: limit };
+    if (needed >= limit * MIN_ADVICE) return { status: 'slow', averageKmh, targetKmh: Math.floor(needed) };
+    return { status: 'lost', averageKmh, targetKmh: null };
+  }
+
+  const api = { advice, createWatcher, normalize, distance, bearing, angle, PASS_RADIUS_M };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Sections = api;
 })(this);
