@@ -15,10 +15,8 @@
   const distanceEl = el('distance');
   const timeEl = el('time');
   const statusEl = el('status');
-  const button = el('toggle');
   const mapEl = el('live-map');
   const centerButton = el('center');
-  const landscape = window.matchMedia('(orientation: landscape)');
 
   const tracker = Tracker.createTracker();
   const watcher = Sections.createWatcher();
@@ -33,6 +31,7 @@
   let trip = null;         // nagrywana trasa
   let savedAt = 0;
   let correction = Storage_.loadCorrection();
+  let ready = false;       // START działa dopiero po ekranie startowym
 
   let map = null;
   let marker = null;
@@ -74,33 +73,25 @@
 
   // ---------- Mapa ----------
 
-  // Co widać po prawej stronie w poziomie:
-  // map, camera, split (mapa nad kamerą), off (kamera wyłączona) albo none
-  function rightContent() {
-    const { rightSide, mapHidden } = Storage_.settings();
-    const mapShown = rightSide !== 'camera' && !mapHidden;
-    const cameraShown = rightSide !== 'map' && !el('camera').hidden;
-    if (mapShown) return cameraShown ? 'split' : 'map';
-    if (cameraShown) return 'camera';
-    return rightSide === 'camera' ? 'off' : 'none';
+  // Przyciski START/STOP są na kilku ekranach i powstają przy zmianie układu
+  function showControls() {
+    for (const button of document.querySelectorAll('.toggle')) {
+      button.disabled = !ready;
+      button.textContent = trip ? 'STOP' : 'START';
+      button.classList.toggle('running', Boolean(trip));
+    }
   }
 
-  function layout() {
-    const { rightSide, mapHidden } = Storage_.settings();
-    document.body.dataset.right = rightContent();
-    // Przycisk przywracania ma sens tylko wtedy, gdy mapa jest częścią układu
-    document.body.classList.toggle('map-hidden', mapHidden && rightSide !== 'camera');
+  function layoutChanged() {
+    showControls();
+    // Gdy kamery nie widać na tym samym ekranie, "Zapisz" leży na mapie
+    el('map-save').hidden = !Storage_.settings().recording || el('camera').hidden || Dashboard.isShown('camera');
     requestAnimationFrame(updateMap);
   }
 
-  function setMapHidden(hidden) {
-    Storage_.setSetting('mapHidden', hidden);
-    layout();
-  }
-
-  // Mapa jest widoczna tylko w poziomie; w pionie i po schowaniu nie pobieramy kafelków
+  // Kafelki mapy pobieramy tylko wtedy, gdy mapę widać
   function updateMap() {
-    if (!landscape.matches || el('view-measure').hidden || !['map', 'split'].includes(rightContent())) return;
+    if (!Dashboard.isShown('map')) return;
     if (!map) {
       map = UI.createMap(mapEl);
       line = L.polyline(routeOnMap, { color: '#1565c0', weight: 5 }).addTo(map);
@@ -190,8 +181,7 @@
     }
     // Świeży odczyt sprzed naciśnięcia START to pierwszy punkt trasy
     if (!tracker.section().waiting) recordPoint();
-    button.textContent = 'STOP';
-    button.classList.add('running');
+    showControls();
     if (watchId === null) watchGps();
   }
 
@@ -199,8 +189,7 @@
     tracker.stop();
     const done = { ...snapshot(true), ...extra };
     trip = null;
-    button.textContent = 'START';
-    button.classList.remove('running');
+    showControls();
     try {
       if (done.points.length < 2) {
         await Storage_.deleteTrip(done.id);
@@ -322,7 +311,8 @@
 
   // ---------- Zdarzenia ----------
 
-  button.addEventListener('click', () => {
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-action="toggle"]')) return;
     if (trip) {
       stop();
     } else {
@@ -340,9 +330,7 @@
   });
 
   statusEl.addEventListener('click', watchGps);
-  el('map-hide').addEventListener('click', () => setMapHidden(true));
-  el('map-show').addEventListener('click', () => setMapHidden(false));
-  landscape.addEventListener('change', () => requestAnimationFrame(updateMap));
+  Dashboard.onChange(layoutChanged);
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
@@ -356,7 +344,8 @@
 
   root.Measure = {
     init() {
-      layout();
+      ready = true;
+      Dashboard.render();
       Database.onChange((list) => {
         sections = list;
         watcher.setSections(list);
@@ -367,8 +356,6 @@
       render();
       setInterval(render, 500);
     },
-    show: updateMap,
-    layout,
     correction: () => correction,
     setCorrection(value) {
       correction = Route.clampCorrection(value);

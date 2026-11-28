@@ -27,8 +27,8 @@
     for (const button of document.querySelectorAll('[data-theme-choice]')) {
       button.setAttribute('aria-pressed', String(button.dataset.themeChoice === choice()));
     }
-    const toggle = document.getElementById('theme-toggle');
-    toggle.setAttribute('aria-label', theme === 'day' ? 'Włącz tryb nocny' : 'Włącz tryb dzienny');
+    const label = theme === 'day' ? 'Włącz tryb nocny' : 'Włącz tryb dzienny';
+    for (const button of document.querySelectorAll('[data-action="theme"]')) button.setAttribute('aria-label', label);
   }
 
   function set(value) {
@@ -40,8 +40,9 @@
     const button = event.target.closest('[data-theme-choice]');
     if (button) set(button.dataset.themeChoice);
   });
-  document.getElementById('theme-toggle').addEventListener('click',
-    () => set(effective() === 'day' ? 'night' : 'day'));
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-action="theme"]')) set(effective() === 'day' ? 'night' : 'day');
+  });
   document.addEventListener('visibilitychange', apply);
   setInterval(apply, 60000);
   apply();

@@ -11,6 +11,8 @@ Aplikacja PWA: https://art3pl-user.github.io/odcinkowy/
 Bez zmiany numeru telefony **nie pobiorą** zmienionych plików aplikacji.
 Baza odcinków (`data/*.json`) aktualizuje się bez nowego wydania.
 
+Test operacji na układzie ekranów: `node tools/check_layout.js`
+
 ## Wspólna baza odcinków
 
 | Plik | Zawartość |

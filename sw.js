@@ -1,6 +1,6 @@
 // Działanie offline i aktualizacje. Każda wersja ma własny komplet plików,
 // więc aplikacja nigdy nie miesza starych i nowych.
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const CACHE = 'odcinkowy-' + VERSION;
 const FILES = [
   './',
@@ -15,8 +15,10 @@ const FILES = [
   'sections.js',
   'storage.js',
   'ui.js',
+  'layout.js',
   'alerts.js',
   'database.js',
+  'dashboard.js',
   'measure.js',
   'videostore.js',
   'recorder.js',
@@ -25,6 +27,7 @@ const FILES = [
   'motion.js',
   'history.js',
   'sheet.js',
+  'editor.js',
   'app.js',
   'vendor/leaflet/leaflet.js',
   'vendor/leaflet/leaflet.css',

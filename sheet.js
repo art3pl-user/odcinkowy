@@ -29,6 +29,24 @@
     (body.querySelector('[aria-selected="true"]') || el('sheet-close')).focus();
   }
 
+  // Lista pozycji do wyboru; options: [{ value, label, selected }]
+  function choose(title, options, done) {
+    const list = node('div', 'options');
+    list.setAttribute('role', 'listbox');
+    list.append(...options.map((option) => {
+      const item = node('button', 'option', option.label);
+      item.type = 'button';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(Boolean(option.selected)));
+      item.addEventListener('click', () => {
+        close();
+        done(option.value);
+      });
+      return item;
+    }));
+    open(title, list);
+  }
+
   // Zastępuje systemową listę przyciskiem; sam <select> nadal przechowuje wartość
   function enhance(select) {
     const button = node('button', 'picker');
@@ -42,21 +60,11 @@
       button.setAttribute('aria-label', title + ': ' + text);
     };
     button.addEventListener('click', () => {
-      const list = node('div', 'options');
-      list.setAttribute('role', 'listbox');
-      list.append(...Array.from(select.options, (option) => {
-        const item = node('button', 'option', option.textContent);
-        item.type = 'button';
-        item.setAttribute('role', 'option');
-        item.setAttribute('aria-selected', String(option.selected));
-        item.addEventListener('click', () => {
-          select.value = option.value;
+      choose(title, Array.from(select.options, (o) => ({ value: o.value, label: o.textContent, selected: o.selected })),
+        (value) => {
+          select.value = value;
           select.dispatchEvent(new Event('change'));
-          close();
         });
-        return item;
-      }));
-      open(title, list);
     });
     select.addEventListener('change', refresh);
     select.hidden = true;
@@ -75,6 +83,12 @@
 
   root.Sheet = {
     enhance,
+    choose,
+    list(title, items) {
+      const list = node('ul', 'sheet-list');
+      list.append(...items.map((item) => node('li', '', item)));
+      open(title, list);
+    },
     info: (title, text) => open(title, node('p', 'sheet-text', text)),
   };
 })(this);

@@ -1,8 +1,7 @@
-// Ekran startowy: sprawdzenie wersji, pobieranie aktualizacji i nowości.
+// Ekran startowy: sprawdzenie wersji i pobieranie aktualizacji.
 (function (root) {
   'use strict';
 
-  const SEEN_KEY = 'odcinkowy.seenVersion';
   const CHECK_TIMEOUT_MS = 4000;
   const UPDATE_TIMEOUT_MS = 90000;
   const AUTO_CONTINUE_MS = 2500;
@@ -31,16 +30,6 @@
     bar.firstElementChild.style.width = percent === null ? '' : percent + '%';
     if (percent === null) bar.removeAttribute('aria-valuenow');
     else bar.setAttribute('aria-valuenow', Math.round(percent));
-  }
-
-  function news(title, notes) {
-    el('splash-news-title').textContent = title;
-    el('splash-notes').replaceChildren(...(Array.isArray(notes) ? notes : []).map((note) => {
-      const item = document.createElement('li');
-      item.textContent = String(note);
-      return item;
-    }));
-    el('splash-news').hidden = false;
   }
 
   // Rozwiązuje się po dotknięciu przycisku (lub samo po czasie, jeśli podany)
@@ -133,7 +122,6 @@
   // Zwraca true, gdy aplikacja ma się przeładować w nowej wersji
   async function update(remote) {
     status('Dostępna jest wersja ' + remote.version);
-    news('Co nowego w wersji ' + remote.version, remote.notes);
     progress(0);
     let skipped = false;
     const postponed = choice(later, 'Później').then(() => { skipped = true; return null; });
@@ -168,28 +156,11 @@
     } else {
       status(remote ? 'Masz najnowszą wersję' : 'Brak połączenia — nie sprawdzono aktualizacji');
       progress(100);
-      let seen = null;
-      try { seen = localStorage.getItem(SEEN_KEY); } catch (e) { /* pamięć niedostępna */ }
-      const fresh = seen !== current;
-      if (fresh) news('Co nowego w wersji ' + current, RELEASE.notes);
-      await choice(go, 'Rozpocznij', fresh ? 0 : AUTO_CONTINUE_MS);
-      try { localStorage.setItem(SEEN_KEY, current); } catch (e) { /* pokażemy ponownie */ }
+      await choice(go, 'Rozpocznij', AUTO_CONTINUE_MS);
     }
     splash.classList.add('done');
     setTimeout(() => { splash.hidden = true; }, 400);
   }
 
-  root.Startup = {
-    run,
-    showNews() {
-      el('splash-version').textContent = 'wersja ' + current;
-      status('');
-      bar.hidden = true;
-      later.hidden = true;
-      news('Co nowego w wersji ' + current, RELEASE.notes);
-      splash.hidden = false;
-      splash.classList.remove('done');
-      choice(go, 'Zamknij').then(() => { splash.hidden = true; });
-    },
-  };
+  root.Startup = { run };
 })(this);

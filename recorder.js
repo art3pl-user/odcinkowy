@@ -21,6 +21,7 @@
   const previewContext = preview.getContext('2d');
   const portrait = window.matchMedia('(orientation: portrait)');
   const saveButton = el('camera-save');
+  const mapSaveButton = el('map-save');  // gdy po prawej jest sama mapa
 
   let stream = null;
   let output = null;             // strumień z płótna
@@ -146,7 +147,8 @@
   }
 
   function showSaved() {
-    saveButton.textContent = current?.clip.saved ? '✓ Zachowane' : 'Zapisz';
+    const text = current?.clip.saved ? '✓ Zachowane' : 'Zapisz';
+    saveButton.textContent = mapSaveButton.textContent = text;
   }
 
   function tick() {
@@ -181,9 +183,11 @@
     for (const s of [stream, output]) s?.getTracks().forEach((track) => track.stop());
     stream = output = null;
     video.srcObject = null;
-    box.hidden = true;
     setFull(false);
-    Measure.layout();
+    if (!box.hidden) {
+      box.hidden = true;
+      Dashboard.render();
+    }
   }
 
   function fail(text) {
@@ -223,7 +227,7 @@
         if (mine === generation) fail('Kamera została wyłączona przez telefon');
       });
       box.hidden = false;
-      Measure.layout();
+      Dashboard.render();
       showSaved();
       el('recording-state').textContent = '';
       navigator.storage?.persist?.().catch(() => {});
@@ -278,6 +282,7 @@
   }
 
   saveButton.addEventListener('click', save);
+  mapSaveButton.addEventListener('click', save);
   el('camera-size').addEventListener('click', () => setFull(!box.classList.contains('full')));
   preview.addEventListener('click', () => setFull(!box.classList.contains('full')));
   document.addEventListener('keydown', (e) => {

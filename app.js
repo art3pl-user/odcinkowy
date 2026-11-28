@@ -5,7 +5,6 @@
   const { el } = UI;
   const menu = el('menu');
   const backdrop = el('backdrop');
-  const menuButton = el('menu-button');
   const titles = {
     measure: 'Odcinkowy pomiar',
     history: 'Historia',
@@ -18,10 +17,15 @@
   function setMenu(open) {
     menu.classList.toggle('open', open);
     backdrop.hidden = !open;
-    menuButton.setAttribute('aria-expanded', String(open));
+    for (const button of document.querySelectorAll('[data-action="menu"]')) {
+      button.setAttribute('aria-expanded', String(open));
+    }
   }
 
-  menuButton.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  // Przyciski menu są w nagłówku i na ekranach pomiaru
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="menu"]')) setMenu(!menu.classList.contains('open'));
+  });
   backdrop.addEventListener('click', () => setMenu(false));
   menu.addEventListener('click', (e) => {
     if (e.target.closest('a')) setMenu(false);
@@ -52,7 +56,7 @@
     }
     setMenu(false);
 
-    if (view === 'measure') Measure.show();
+    Dashboard.show();
     if (view === 'history') History_.showList();
     if (view === 'replay') History_.showTrip(id);
     if (view === 'recordings') Recordings.refresh();
@@ -98,23 +102,6 @@
   approach.addEventListener('change', () => Storage_.setSetting('approachM', Number(approach.value)));
   el('alert-test').addEventListener('click', Alerts.test);
 
-  const sideButtons = document.querySelectorAll('[data-side-choice]');
-  function showSide() {
-    for (const button of sideButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.sideChoice === Storage_.settings().rightSide));
-    }
-  }
-  for (const button of sideButtons) {
-    button.addEventListener('click', () => {
-      Storage_.setSetting('rightSide', button.dataset.sideChoice);
-      // Wybór układu z mapą przywraca ją, nawet jeśli była schowana
-      Storage_.setSetting('mapHidden', false);
-      showSide();
-      Measure.layout();
-    });
-  }
-  showSide();
-
   const recording = el('setting-recording');
   recording.checked = Boolean(Storage_.settings().recording);
   recording.addEventListener('change', () => {
@@ -153,7 +140,8 @@
   }, 1000);
 
   el('about-version').textContent = 'Wersja ' + RELEASE.version + ' z ' + RELEASE.date;
-  el('about-news').addEventListener('click', Startup.showNews);
+  el('about-news').addEventListener('click',
+    () => Sheet.list('Co nowego w wersji ' + RELEASE.version, RELEASE.notes));
   // Sprawdzenie odbywa się na ekranie startowym, więc uruchamiamy aplikację od nowa
   el('about-update').addEventListener('click', () => {
     if (Measure.measuring()) UI.toast('Najpierw zatrzymaj pomiar');
@@ -164,6 +152,8 @@
   for (const select of document.querySelectorAll('select')) Sheet.enhance(select);
 
   window.addEventListener('hashchange', route);
+  // Układ widać od razu, także pod ekranem startowym
+  Dashboard.render();
   // Najpierw ekran startowy (aktualizacje) i porządek w przerwanych pomiarach,
   // dopiero potem GPS i kamera
   route();
@@ -177,6 +167,5 @@
       Recorder.init();
       Motion.update(false);
       if (Motion.needsTap()) UI.toast('Dotknij ekranu, aby włączyć wykrywanie uderzeń');
-      el('toggle').disabled = false;
     });
 })();
