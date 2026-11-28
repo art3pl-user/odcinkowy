@@ -9,15 +9,8 @@
   const view = el('view-measure');
   const track = el('screens');
   const dots = el('dots');
-  const parking = el('parking');
   const landscape = window.matchMedia('(orientation: landscape)');
-  const elements = {
-    speed: el('module-speed'),
-    average: el('module-average'),
-    map: el('module-map'),
-    camera: el('camera'),
-  };
-
+  const instances = new Map();   // 'ekran:moduł' → element; mapa przeżywa przebudowę układu
   let layout = Layout.sanitize(Storage_.read(KEY, null), Storage_.settings().rightSide);
   let pages = { portrait: 0, landscape: 0, ...Storage_.read(PAGES_KEY, {}) };
   let width = 0;                 // szerokość, dla której ustawiono przewinięcie
@@ -37,42 +30,64 @@
   // Czy poddrzewo pokazuje coś poza przyciskami (wyłączona kamera się nie liczy)
   function hasContent(tree) {
     if (!tree) return false;
-    if (tree.m) return tree.m !== 'controls' && !(tree.m === 'camera' && elements.camera.hidden);
+    if (tree.m) return tree.m !== 'controls' && !(tree.m === 'camera' && !Recorder.showing());
     return hasContent(tree.a) || hasContent(tree.b);
   }
 
-  function tile(m) {
+  const fromTemplate = (m) => el(m + '-template').content.firstElementChild.cloneNode(true);
+
+  function instance(m, index) {
+    const key = index + ':' + m;
+    if (!instances.has(key)) {
+      const element = fromTemplate(m);
+      element.dataset.instance = m;
+      instances.set(key, element);
+    }
+    return instances.get(key);
+  }
+
+  // Schowane mapy zapamiętujemy osobno dla każdego ekranu
+  const hiddenMaps = () => Storage_.settings().hiddenMaps;
+  const mapKey = (index) => orientation() + ':' + index;
+
+  function setMapHidden(index, hidden) {
+    const others = hiddenMaps().filter((key) => key !== mapKey(index));
+    Storage_.setSetting('hiddenMaps', hidden ? [...others, mapKey(index)] : others);
+    render();
+  }
+
+  function tile(m, index) {
     const box = node('div', 'tile');
     box.dataset.module = m;
     if (m === 'controls') {
       box.append(el('controls-template').content.cloneNode(true));
-    } else if (m === 'map' && Storage_.settings().mapHidden) {
+    } else if (m === 'map' && hiddenMaps().includes(mapKey(index))) {
       box.classList.add('collapsed');
       const button = node('button', 'map-show', 'Pokaż mapę');
       button.type = 'button';
-      button.addEventListener('click', () => setMapHidden(false));
+      button.addEventListener('click', () => setMapHidden(index, false));
       box.append(button);
-      parking.append(elements.map);
-    } else if (m === 'camera' && elements.camera.hidden) {
-      const off = node('p', 'camera-off', 'Nagrywanie jest wyłączone.');
-      const link = node('a', '', 'Włącz je w Konfiguracji');
-      link.href = '#konfiguracja';
-      off.append(node('br'), link);
-      box.append(off, elements.camera);
     } else {
-      box.append(elements[m]);
+      if (m === 'camera' && !Recorder.showing()) {
+        const off = node('p', 'camera-off', 'Nagrywanie jest wyłączone.');
+        const link = node('a', '', 'Włącz je w Konfiguracji');
+        link.href = '#konfiguracja';
+        off.append(node('br'), link);
+        box.append(off);
+      }
+      box.append(instance(m, index));
     }
     return box;
   }
 
-  function build(tree) {
-    if (tree.m) return tile(tree.m);
+  function build(tree, index) {
+    if (tree.m) return tile(tree.m, index);
     // Wyłączona kamera oddaje miejsce sąsiadowi, jeśli ten ma co pokazać
     for (const [own, other] of [[tree.a, tree.b], [tree.b, tree.a]]) {
-      if (own.m === 'camera' && elements.camera.hidden && hasContent(other)) return build(other);
+      if (own.m === 'camera' && !Recorder.showing() && hasContent(other)) return build(other, index);
     }
     const box = node('div', 'split ' + tree.dir);
-    const parts = [tree.a, tree.b].map(build);
+    const parts = [tree.a, tree.b].map((child) => build(child, index));
     // Przyciski pod lub nad inną sekcją i schowana mapa mają stały rozmiar
     const fixed = [tree.a, tree.b].map((child, i) =>
       (tree.dir === 'col' && child.m === 'controls') || parts[i].classList.contains('collapsed'));
@@ -101,11 +116,9 @@
   }
 
   function render() {
-    // Elementy modułów są jedne w całej aplikacji, więc przed przebudową je odkładamy
-    parking.append(...Object.values(elements));
-    track.replaceChildren(...screens().map((tree) => {
+    track.replaceChildren(...screens().map((tree, index) => {
       const screen = node('section', 'screen');
-      if (tree) screen.append(build(tree));
+      if (tree) screen.append(build(tree, index));
       else screen.append(node('p', 'screen-empty', 'Pusty ekran — dodaj moduł w Konfiguracji.'));
       return screen;
     }));
@@ -138,11 +151,6 @@
     scrollToPage(true);
   }
 
-  function setMapHidden(hidden) {
-    Storage_.setSetting('mapHidden', hidden);
-    render();
-  }
-
   track.addEventListener('scroll', () => {
     // Przewinięcia wywołane zmianą rozmiaru lub ukryciem widoku nie zmieniają ekranu
     if (!track.clientWidth || track.clientWidth !== width) return;
@@ -153,7 +161,10 @@
     if (track.clientWidth && track.clientWidth !== width) scrollToPage(false);
   }).observe(track);
   landscape.addEventListener('change', render);
-  el('map-hide').addEventListener('click', () => setMapHidden(true));
+  track.addEventListener('click', (e) => {
+    if (!e.target.closest('.map-hide')) return;
+    setMapHidden(Array.from(track.children).indexOf(e.target.closest('.screen')), true);
+  });
 
   root.Dashboard = {
     render,
@@ -164,13 +175,17 @@
       changed();
     },
     onChange: (listener) => listeners.push(listener),
-    // Czy moduł jest na aktualnie oglądanym ekranie i coś pokazuje
-    isShown(m) {
-      const screen = track.children[page()];
-      return !view.hidden && Boolean(screen?.contains(elements[m])) && !elements[m].hidden;
+    // Egzemplarze modułu na wszystkich ekranach
+    all: (m) => Array.from(track.querySelectorAll('[data-instance="' + m + '"]')),
+    // Egzemplarz na oglądanym ekranie albo null
+    current(m) {
+      if (view.hidden) return null;
+      return track.children[page()]?.querySelector('[data-instance="' + m + '"]') || null;
     },
     screens: (key) => layout[key],
     save(key, next) {
+      // Po zmianie układu schowane mapy znów są widoczne
+      Storage_.setSetting('hiddenMaps', hiddenMaps().filter((k) => !k.startsWith(key + ':')));
       layout = { ...layout, [key]: next };
       Storage_.write(KEY, layout);
       render();

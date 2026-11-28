@@ -215,7 +215,6 @@ main {
 .screen-empty, .camera-off { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; color: var(--muted); text-align: center; }
 .camera-off { border: 1px dashed var(--line); border-radius: var(--radius); font-size: 0.85rem; }
 .camera-off a { color: var(--blue); }
-.tile > #camera[hidden] { display: none; }
 
 #dots { flex: none; display: flex; justify-content: center; }
 #dots button { width: 36px; height: 22px; display: grid; place-items: center; border: 0; background: transparent; }
@@ -250,7 +249,8 @@ main {
 .dial svg { width: 100%; height: 100%; }
 .track { stroke: var(--surface-2); stroke-width: 9; stroke-linecap: round; }
 .ticks { stroke: var(--muted); stroke-width: 7; opacity: 0.45; }
-#gauge-value { stroke-width: 9; stroke-linecap: round; opacity: 0; transition: stroke-dasharray 0.5s ease-out; }
+.shared-defs { position: absolute; width: 0; height: 0; }
+.gauge-value { stroke-width: 9; stroke-linecap: round; opacity: 0; transition: stroke-dasharray 0.5s ease-out; }
 .stop-a { stop-color: var(--gold); }
 .stop-b { stop-color: var(--gold-light); }
 .reading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -261,7 +261,7 @@ main {
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
-#speed { font-size: 33cqmin; }
+.speed-value { font-size: 33cqmin; }
 .unit { font-size: 0.85rem; letter-spacing: 0.14em; color: var(--muted); }
 .reading .unit { font-size: max(0.65rem, 6cqmin); }
 
@@ -269,7 +269,7 @@ main {
 .status.error { color: var(--error); }
 
 .average-box { flex: 1; align-self: stretch; min-height: 0; container-type: size; display: grid; place-items: center; }
-#average { font-size: min(82cqh, 30cqw); color: var(--blue); }
+.average-value { font-size: min(82cqh, 30cqw); color: var(--blue); }
 
 .stats { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); padding-top: 8px; }
 .stats div + div { border-left: 1px solid var(--line); }
@@ -333,7 +333,7 @@ main {
 :root[data-theme="night"] .leaflet-popup-tip { background: var(--surface); color: var(--text); border-color: var(--line); }
 :root[data-theme="night"] .leaflet-control-attribution a { color: var(--blue); }
 
-#center {
+.map-center {
   position: absolute;
   z-index: 1000;
   top: 10px;
@@ -620,7 +620,7 @@ body.flash::after {
 
 /* ---------- Kamera ---------- */
 
-#camera {
+.camera {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -629,9 +629,9 @@ body.flash::after {
 }
 /* Źródło obrazu i płótno nagrania muszą być na stronie, ale nie są pokazywane */
 #camera-source { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-#camera-preview { display: block; width: 100%; height: 100%; object-fit: contain; }
+.camera-preview { display: block; width: 100%; height: 100%; object-fit: contain; }
 .camera-bar { position: absolute; top: 6px; left: 6px; right: 6px; display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
-#camera-state {
+.camera-state {
   margin-right: auto;
   padding: 4px 8px;
   border-radius: 8px;
@@ -641,13 +641,13 @@ body.flash::after {
   font-variant-numeric: tabular-nums;
 }
 .camera-bar button { min-width: 40px; min-height: 36px; padding: 0 10px; border-color: rgb(255 255 255 / 0.2); background: rgb(0 0 0 / 0.65); color: #fff; }
-#camera-size { font-size: 1.2rem; }
+.camera-bar .camera-size { font-size: 1.2rem; }
 
-#camera.full { position: fixed; z-index: 1300; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; }
-#camera.full .camera-bar { top: calc(64px + var(--top)); left: calc(12px + var(--left)); right: calc(12px + var(--right)); }
-#camera.full .camera-bar button { min-height: 48px; padding: 0 16px; }
+.camera.full { position: fixed; z-index: 1300; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; }
+.camera.full .camera-bar { top: calc(64px + var(--top)); left: calc(12px + var(--left)); right: calc(12px + var(--right)); }
+.camera.full .camera-bar button { min-height: 48px; padding: 0 16px; }
 
-#map-hide {
+.map-hide {
   position: absolute;
   z-index: 1000;
   top: 50%;
@@ -661,10 +661,10 @@ body.flash::after {
   font-weight: 700;
   box-shadow: var(--shadow);
 }
-#map-hide:active { transform: translateY(-50%); }
+.map-hide:active { transform: translateY(-50%); }
 .map-show { color: var(--gold); font-size: 0.85rem; font-weight: 700; }
 .split.row > .collapsed .map-show { writing-mode: vertical-rl; }
-#map-save {
+.map-save {
   position: absolute;
   z-index: 1000;
   bottom: 8px;
@@ -786,7 +786,7 @@ body.flash::after {
     .tile .toggle { letter-spacing: 0.04em; text-indent: 0.04em; }
   }
 
-  #camera.full .camera-bar { top: calc(52px + var(--top)); }
+  .camera.full .camera-bar { top: calc(52px + var(--top)); }
 
   #view-replay { flex-direction: row; padding-bottom: calc(8px + var(--bottom)); }
   #view-replay .map-box { order: 0; }

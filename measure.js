@@ -9,15 +9,6 @@
   const GAUGE_ARC = 414.7;    // długość łuku 270° o promieniu 88
 
   const { el } = UI;
-  const gaugeEl = el('gauge-value');
-  const speedEl = el('speed');
-  const averageEl = el('average');
-  const distanceEl = el('distance');
-  const timeEl = el('time');
-  const statusEl = el('status');
-  const mapEl = el('live-map');
-  const centerButton = el('center');
-
   const tracker = Tracker.createTracker();
   const watcher = Sections.createWatcher();
   let course = null;       // kierunek jazdy w stopniach
@@ -33,37 +24,51 @@
   let correction = Storage_.loadCorrection();
   let ready = false;       // START działa dopiero po ekranie startowym
 
-  let map = null;
-  let marker = null;
-  let line = null;
+  const maps = new Map();  // element mapy na ekranie → mapa Leaflet i jej stan
   let routeOnMap = [];     // punkty ostatniego pomiaru pokazane na mapie
-  let follow = true;
+  let status = { text: 'Szukam sygnału GPS…', error: false };
+
+  // Wpisuje wartość we wszystkie egzemplarze modułu
+  function each(m, selector, apply) {
+    for (const box of Dashboard.all(m)) apply(box.querySelector(selector));
+  }
+
+  const write = (m, selector, text) => each(m, selector, (element) => { element.textContent = text; });
+
+  function showStatus() {
+    each('speed', '.status', (element) => {
+      element.textContent = status.text;
+      element.classList.toggle('error', status.error);
+    });
+  }
 
   function setStatus(text, isError) {
-    statusEl.textContent = text;
-    statusEl.classList.toggle('error', Boolean(isError));
+    status = { text, error: Boolean(isError) };
+    showStatus();
   }
 
   function render() {
     Alerts.tick();
     const fresh = Date.now() - receivedAt < STALE_MS;
     const speed = fresh ? Route.corrected(tracker.speedKmh(), correction) : null;
-    speedEl.textContent = UI.speed(speed);
+    write('speed', '.speed-value', UI.speed(speed));
     // Łuk zegara: pełny przy GAUGE_MAX km/h
     const part = Math.min(1, (speed || 0) / GAUGE_MAX);
-    gaugeEl.style.strokeDasharray = (part * GAUGE_ARC).toFixed(1) + ' 1000';
-    gaugeEl.style.opacity = part > 0 ? 1 : 0;
+    each('speed', '.gauge-value', (arc) => {
+      arc.style.strokeDasharray = (part * GAUGE_ARC).toFixed(1) + ' 1000';
+      arc.style.opacity = part > 0 ? 1 : 0;
+    });
 
     const s = tracker.section();
-    averageEl.textContent = UI.speed(s ? Route.corrected(s.averageKmh, correction) : null);
-    distanceEl.textContent = UI.km(s ? s.distanceM : 0);
+    write('average', '.average-value', UI.speed(s ? Route.corrected(s.averageKmh, correction) : null));
+    write('average', '.distance', UI.km(s ? s.distanceM : 0));
 
     let seconds = s ? s.seconds : 0;
     if (s && s.running && !s.waiting) {
       if (startedAt === null) startedAt = Date.now() - s.seconds * 1000;
       seconds = (Date.now() - startedAt) / 1000;
     }
-    timeEl.textContent = UI.duration(seconds);
+    write('average', '.time', UI.duration(seconds));
 
     if (receivedAt && !fresh) {
       setStatus('Brak sygnału GPS', true);
@@ -84,25 +89,39 @@
 
   function layoutChanged() {
     showControls();
-    // Gdy kamery nie widać na tym samym ekranie, "Zapisz" leży na mapie
-    el('map-save').hidden = !Storage_.settings().recording || el('camera').hidden || Dashboard.isShown('camera');
+    showStatus();
+    render();
+    // Na ekranie bez kamery przycisk "Zapisz" leży na mapie
+    for (const box of Dashboard.all('map')) {
+      box.querySelector('.map-save').hidden = !Recorder.showing() ||
+        Boolean(box.closest('.screen').querySelector('[data-instance="camera"]'));
+    }
     requestAnimationFrame(updateMap);
   }
 
-  // Kafelki mapy pobieramy tylko wtedy, gdy mapę widać
+  function createMap(box) {
+    const map = UI.createMap(box.querySelector('.map'));
+    const state = {
+      map,
+      line: L.polyline(routeOnMap, { color: '#1565c0', weight: 5 }).addTo(map),
+      sectionLayer: L.layerGroup().addTo(map),
+      marker: UI.dot('#1565c0'),
+      follow: true,
+    };
+    map.on('dragstart', () => {
+      state.follow = false;
+      box.querySelector('.map-center').hidden = false;
+    });
+    maps.set(box, state);
+    drawSections(state);
+    return state;
+  }
+
+  // Kafelki pobieramy tylko dla mapy, którą widać
   function updateMap() {
-    if (!Dashboard.isShown('map')) return;
-    if (!map) {
-      map = UI.createMap(mapEl);
-      line = L.polyline(routeOnMap, { color: '#1565c0', weight: 5 }).addTo(map);
-      sectionLayer = L.layerGroup().addTo(map);
-      drawSections();
-      marker = UI.dot('#1565c0');
-      map.on('dragstart', () => {
-        follow = false;
-        centerButton.hidden = false;
-      });
-    }
+    const box = Dashboard.current('map');
+    if (!box) return;
+    const { map, line, marker, follow } = maps.get(box) || createMap(box);
     map.invalidateSize();
     line.setLatLngs(routeOnMap);
     const fix = tracker.lastFix();
@@ -114,8 +133,7 @@
   }
 
   // Punkty odcinków: pomarańczowy — początek, fioletowy — koniec
-  function drawSections() {
-    if (!sectionLayer) return;
+  function drawSections({ sectionLayer }) {
     sectionLayer.clearLayers();
     for (const s of sections) {
       for (const [point, color, label] of [[s.start, '#ef6c00', 'Początek'], [s.end, '#6a1b9a', 'Koniec']]) {
@@ -125,6 +143,15 @@
           radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1,
         }).bindPopup(text).addTo(sectionLayer);
       }
+    }
+  }
+
+  // Znów śledzimy pozycję: na jednej mapie albo na wszystkich
+  function followAgain(only) {
+    for (const [box, state] of maps) {
+      if (only && box !== only) continue;
+      state.follow = true;
+      box.querySelector('.map-center').hidden = true;
     }
   }
 
@@ -170,8 +197,7 @@
     startedAt = null;
     savedAt = 0;
     routeOnMap = [];
-    follow = true;
-    centerButton.hidden = true;
+    followAgain();
     tracker.start(now);
     trip = { id: String(now), startedAt: now, points: [] };
     if (section) {
@@ -323,13 +349,14 @@
     updateMap();
   });
 
-  centerButton.addEventListener('click', () => {
-    follow = true;
-    centerButton.hidden = true;
-    updateMap();
+  // Ekrany powstają od nowa przy zmianie układu, więc kliknięcia łapiemy wyżej
+  el('screens').addEventListener('click', (e) => {
+    if (e.target.closest('.status')) watchGps();
+    if (e.target.closest('.map-center')) {
+      followAgain(e.target.closest('[data-instance="map"]'));
+      updateMap();
+    }
   });
-
-  statusEl.addEventListener('click', watchGps);
   Dashboard.onChange(layoutChanged);
 
   document.addEventListener('visibilitychange', () => {
@@ -349,7 +376,7 @@
       Database.onChange((list) => {
         sections = list;
         watcher.setSections(list);
-        drawSections();
+        maps.forEach(drawSections);
       });
       watchGps();
       keepScreenOn();

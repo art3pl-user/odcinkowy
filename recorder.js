@@ -13,16 +13,13 @@
   const TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
 
   const { el } = UI;
-  const box = el('camera');
   const canvas = el('camera-canvas');
   const context = canvas.getContext('2d');
   const video = el('camera-video');
-  const preview = el('camera-preview');
+  // Podgląd rysujemy raz i kopiujemy do okien na wszystkich ekranach
+  const preview = Object.assign(document.createElement('canvas'), { width: 640, height: 360 });
   const previewContext = preview.getContext('2d');
   const portrait = window.matchMedia('(orientation: portrait)');
-  const saveButton = el('camera-save');
-  const mapSaveButton = el('map-save');  // gdy po prawej jest sama mapa
-
   let stream = null;
   let output = null;             // strumień z płótna
   let current = null;            // trwający klip
@@ -33,13 +30,19 @@
   let ready = false;             // po uporządkowaniu przerwanych nagrań
   let keepUntil = 0;             // klipy zaczęte przed tą chwilą są zachowywane
   let impactLabel = { text: '', until: 0 };
+  let showing = false;           // czy okna kamery mają obraz
+  let full = false;              // podgląd na pełnym ekranie
+  let stateText = '● REC';
 
   const settings = () => Storage_.settings();
   // Z zapasem 2 s, bo klip bywa o ułamek sekundy dłuższy lub krótszy od ustawionego
   const loopMs = () => settings().loopClips * (settings().clipMinutes * 60000 - 2000);
 
+  const boxes = () => Dashboard.all('camera');
+
   function message(text) {
-    el('camera-state').textContent = text;
+    stateText = text;
+    for (const box of boxes()) box.querySelector('.camera-state').textContent = text;
   }
 
   // ---------- Obraz z pomiarami ----------
@@ -81,6 +84,7 @@
     const data = Measure.overlay();
     render(context, data, true);
     render(previewContext, data, !portrait.matches);
+    for (const box of boxes()) box.querySelector('.camera-preview').getContext('2d').drawImage(preview, 0, 0);
   }
 
   // ---------- Klipy ----------
@@ -148,7 +152,9 @@
 
   function showSaved() {
     const text = current?.clip.saved ? '✓ Zachowane' : 'Zapisz';
-    saveButton.textContent = mapSaveButton.textContent = text;
+    for (const button of document.querySelectorAll('#screens .camera-save, #screens .map-save')) {
+      button.textContent = text;
+    }
   }
 
   function tick() {
@@ -183,9 +189,9 @@
     for (const s of [stream, output]) s?.getTracks().forEach((track) => track.stop());
     stream = output = null;
     video.srcObject = null;
-    setFull(false);
-    if (!box.hidden) {
-      box.hidden = true;
+    full = false;
+    if (showing) {
+      showing = false;
       Dashboard.render();
     }
   }
@@ -226,9 +232,8 @@
       stream.getVideoTracks()[0].addEventListener('ended', () => {
         if (mine === generation) fail('Kamera została wyłączona przez telefon');
       });
-      box.hidden = false;
+      showing = true;
       Dashboard.render();
-      showSaved();
       el('recording-state').textContent = '';
       navigator.storage?.persist?.().catch(() => {});
     } catch (err) {
@@ -275,16 +280,31 @@
 
   // ---------- Okno podglądu ----------
 
-  function setFull(full) {
-    box.classList.toggle('full', full);
-    el('camera-size').textContent = full ? '✕' : '⛶';
-    el('camera-size').setAttribute('aria-label', full ? 'Zmniejsz' : 'Pełny ekran');
+  // Stan nagrywarki na oknach kamery; wywoływane także po przebudowie ekranów
+  function sync() {
+    const visible = Dashboard.current('camera');
+    if (!visible) full = false;
+    for (const box of boxes()) {
+      box.hidden = !showing;
+      box.classList.toggle('full', full && box === visible);
+      const size = box.querySelector('.camera-size');
+      size.textContent = full ? '✕' : '⛶';
+      size.setAttribute('aria-label', full ? 'Zmniejsz' : 'Pełny ekran');
+    }
+    message(stateText);
+    showSaved();
   }
 
-  saveButton.addEventListener('click', save);
-  mapSaveButton.addEventListener('click', save);
-  el('camera-size').addEventListener('click', () => setFull(!box.classList.contains('full')));
-  preview.addEventListener('click', () => setFull(!box.classList.contains('full')));
+  function setFull(value) {
+    full = value;
+    sync();
+  }
+
+  el('screens').addEventListener('click', (e) => {
+    if (e.target.closest('.camera-save, .map-save')) save();
+    else if (e.target.closest('.camera-size, .camera-preview')) setFull(!full);
+  });
+  Dashboard.onChange(sync);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') setFull(false);
   });
@@ -314,6 +334,7 @@
       else stop();
     },
     minimize: () => setFull(false),
+    showing: () => showing,
     activeId: () => current?.clip.id ?? null,
   };
 })(this);

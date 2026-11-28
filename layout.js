@@ -11,8 +11,9 @@
     camera: 'Kamera',
     controls: 'Przyciski START/STOP',
   };
-  // Przyciski mogą być na każdym ekranie (raz), pozostałe moduły tylko raz w układzie
-  const REPEATABLE = 'controls';
+  // Każdy moduł może być na każdym ekranie, ale na jednym ekranie tylko raz.
+  // Przyciski muszą zostać przynajmniej na jednym ekranie.
+  const CONTROLS = 'controls';
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
   const MAX_SCREENS = 6;
@@ -45,7 +46,7 @@
     return list;
   }
 
-  const hasControls = (screens) => screens.some((s) => modules(s).includes(REPEATABLE));
+  const hasControls = (screens) => screens.some((s) => modules(s).includes(CONTROLS));
 
   // Zwraca drzewo, w którym węzeł target zastąpiono; null usuwa go i zostaje sąsiad
   function swapNode(node, target, replacement) {
@@ -66,25 +67,20 @@
     return findLeaf(node.a, m) || findLeaf(node.b, m);
   }
 
-  // Dzieli pole i wstawia moduł. Moduł obecny gdzie indziej zostaje przeniesiony.
+  // Dzieli pole i wstawia moduł. Obecny już na tym ekranie zostaje przeniesiony.
   function addBeside(screens, index, path, dir, m) {
     const next = clone(screens);
     const target = at(next[index], path);
     if (!MODULES[m] || (next[index] && !target)) return screens;
-    const sources = m === REPEATABLE ? [index] : next.map((_, i) => i);
-    for (const i of sources) {
-      const old = findLeaf(next[i], m);
-      if (!old) continue;
-      if (old === target) return screens;
-      // Węzeł docelowy może przy tym awansować, ale pozostaje tym samym obiektem
-      next[i] = swapNode(next[i], old, null);
-    }
+    const old = findLeaf(next[index], m);
+    if (old && old === target) return screens;
+    // Węzeł docelowy może przy tym awansować, ale pozostaje tym samym obiektem
+    if (old) next[index] = swapNode(next[index], old, null);
     if (!target) next[index] = leaf(m);
     else {
       // Cel mógł być rodzicem usuniętego liścia i zniknąć — wtedy dzielimy to, co zostało
       const exists = contains(next[index], target) ? target : next[index];
-      const wrapped = split(dir, 0.5, exists && clone(exists), leaf(m));
-      next[index] = exists ? swapNode(next[index], exists, wrapped) : leaf(m);
+      next[index] = swapNode(next[index], exists, split(dir, 0.5, clone(exists), leaf(m)));
     }
     return next;
   }
@@ -92,22 +88,13 @@
   const contains = (node, target) => Boolean(node) &&
     (node === target || (!node.m && (contains(node.a, target) || contains(node.b, target))));
 
-  // Zmienia moduł w polu. Moduł obecny gdzie indziej zamienia się z nim miejscami.
+  // Zmienia moduł w polu. Obecny już na tym ekranie zamienia się z nim miejscami.
   function setModule(screens, index, path, m) {
     const next = clone(screens);
     const target = at(next[index], path);
     if (!MODULES[m] || !target?.m || target.m === m) return screens;
-    const sources = m === REPEATABLE ? [index] : next.map((_, i) => i);
-    for (const i of sources) {
-      const other = findLeaf(next[i], m);
-      if (!other) continue;
-      // Przyciski nie mogą trafić na ekran, który już je ma
-      if (target.m === REPEATABLE && i !== index && findLeaf(next[i], REPEATABLE)) {
-        next[i] = swapNode(next[i], other, null);
-      } else {
-        other.m = target.m;
-      }
-    }
+    const other = findLeaf(next[index], m);
+    if (other) other.m = target.m;
     target.m = m;
     return hasControls(next) ? next : screens;
   }
@@ -140,7 +127,7 @@
 
   // Nowy ekran od razu ma przyciski, żeby dało się na nim sterować pomiarem
   function addScreen(screens) {
-    return screens.length >= MAX_SCREENS ? screens : [...clone(screens), leaf(REPEATABLE)];
+    return screens.length >= MAX_SCREENS ? screens : [...clone(screens), leaf(CONTROLS)];
   }
 
   function removeScreen(screens, index) {
@@ -174,11 +161,7 @@
     const result = defaults(right);
     for (const key of Object.keys(result)) {
       if (!Array.isArray(saved?.[key])) continue;
-      const used = new Set();
-      const screens = saved[key].slice(0, MAX_SCREENS).map((screen) => {
-        used.delete(REPEATABLE);
-        return clean(screen, used);
-      });
+      const screens = saved[key].slice(0, MAX_SCREENS).map((screen) => clean(screen, new Set()));
       if (screens.length && hasControls(screens)) result[key] = screens;
     }
     return result;

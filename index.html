@@ -82,58 +82,68 @@
     <div id="dots" role="group" aria-label="Ekrany" hidden></div>
   </main>
 
-  <!-- Moduły czekają tutaj, aż trafią na ekran -->
-  <div id="parking" hidden>
-      <section id="module-speed" class="panel current">
+  <!-- Wspólny gradient zegarów -->
+  <svg class="shared-defs" aria-hidden="true">
+    <defs><linearGradient id="gauge-gold" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0" class="stop-a"/><stop offset="1" class="stop-b"/>
+              </linearGradient></defs>
+  </svg>
+
+  <!-- Moduły: każdy ekran dostaje własne egzemplarze -->
+  <template id="speed-template">
+      <section class="panel current">
         <h1>Prędkość</h1>
         <div class="gauge">
           <div class="dial">
             <svg viewBox="0 0 200 200" aria-hidden="true">
-              <defs><linearGradient id="gauge-gold" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0" class="stop-a"/><stop offset="1" class="stop-b"/>
-              </linearGradient></defs>
               <g transform="rotate(135 100 100)" fill="none">
                 <circle class="track" cx="100" cy="100" r="88" stroke-dasharray="414.7 1000"/>
                 <circle class="ticks" cx="100" cy="100" r="74" stroke-dasharray="0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 21.74 0.8 1000" pathLength="586.4"/>
-                <circle id="gauge-value" cx="100" cy="100" r="88" stroke="url(#gauge-gold)"/>
+                <circle class="gauge-value" cx="100" cy="100" r="88" stroke="url(#gauge-gold)"/>
               </g>
             </svg>
             <div class="reading">
-              <div class="value" id="speed">--</div>
+              <div class="value speed-value">--</div>
               <div class="unit">km/h</div>
             </div>
           </div>
         </div>
-        <p class="status" id="status" role="status">Szukam sygnału GPS…</p>
+        <p class="status" role="status">Szukam sygnału GPS…</p>
       </section>
+  </template>
 
-      <section id="module-average" class="panel average">
+  <template id="average-template">
+      <section class="panel average">
         <h2>Średnia z odcinka</h2>
         <div class="average-box">
-          <p><span class="value" id="average">--</span> <span class="unit">km/h</span></p>
+          <p><span class="value average-value">--</span> <span class="unit">km/h</span></p>
         </div>
         <dl class="stats">
-          <div><dt>Dystans</dt><dd id="distance">0,00 km</dd></div>
-          <div><dt>Czas</dt><dd id="time">00:00</dd></div>
+          <div><dt>Dystans</dt><dd class="distance">0,00 km</dd></div>
+          <div><dt>Czas</dt><dd class="time">00:00</dd></div>
         </dl>
       </section>
+  </template>
 
-      <div id="camera" hidden>
-        <canvas id="camera-preview" width="640" height="360" aria-label="Widok z kamery"></canvas>
+  <template id="camera-template">
+      <div class="camera" hidden>
+        <canvas class="camera-preview" width="640" height="360" aria-label="Widok z kamery"></canvas>
         <div class="camera-bar">
-          <span id="camera-state">● REC</span>
-          <button id="camera-save" type="button">Zapisz</button>
-          <button id="camera-size" type="button" aria-label="Pełny ekran">⛶</button>
+          <span class="camera-state">● REC</span>
+          <button class="camera-save" type="button">Zapisz</button>
+          <button class="camera-size" type="button" aria-label="Pełny ekran">⛶</button>
         </div>
       </div>
+  </template>
 
-    <div id="module-map" class="map-box">
-      <div id="live-map" class="map"></div>
-      <button id="center" type="button" hidden>Wyśrodkuj</button>
-      <button id="map-save" type="button" aria-label="Zapisz nagranie" hidden>Zapisz</button>
-      <button id="map-hide" type="button" aria-label="Schowaj mapę">›</button>
+  <template id="map-template">
+    <div class="map-box">
+      <div class="map"></div>
+      <button class="map-center" type="button" hidden>Wyśrodkuj</button>
+      <button class="map-save" type="button" aria-label="Zapisz nagranie" hidden>Zapisz</button>
+      <button class="map-hide" type="button" aria-label="Schowaj mapę">›</button>
     </div>
-  </div>
+  </template>
 
   <!-- Źródło obrazu i płótno nagrania: poza układem, bo przenoszenie zatrzymałoby wideo -->
   <div id="camera-source" aria-hidden="true">

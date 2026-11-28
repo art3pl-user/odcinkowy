@@ -43,17 +43,12 @@
   }
 
   function chooseModule(title, current, done) {
-    const used = new Map();
-    screens().forEach((tree, i) => {
-      for (const m of Layout.modules(tree)) {
-        if (m !== 'controls' || i === index) used.set(m, i);
-      }
-    });
+    const used = Layout.modules(screens()[index]);
     const options = Object.entries(Layout.MODULES)
       .filter(([m]) => m !== current)
       .map(([m, name]) => ({
         value: m,
-        label: name + (used.has(m) ? ' (z ekranu ' + (used.get(m) + 1) + ')' : ''),
+        label: name + (used.includes(m) ? ' (przeniesie z innego pola)' : ''),
       }));
     Sheet.choose(title, options, done);
   }

@@ -4,13 +4,13 @@ const assert = require('assert');
 const L = require('../layout.js');
 
 const all = (screens) => screens.flatMap((s) => L.modules(s));
-// Reguły: poprawne drzewo, moduły (poza przyciskami) raz, przyciski gdzieś są
+// Reguły: poprawne drzewo, moduł najwyżej raz na ekranie, przyciski gdzieś są
 function valid(screens, step) {
   assert(screens.length >= 1 && screens.length <= L.MAX_SCREENS, step);
   assert(all(screens).includes('controls'), step + ': brak przycisków');
-  const single = all(screens).filter((m) => m !== 'controls');
-  assert.strictEqual(new Set(single).size, single.length, step + ': powtórzony moduł');
-  for (const s of screens) assert(L.modules(s).filter((m) => m === 'controls').length <= 1, step);
+  for (const s of screens) {
+    assert.strictEqual(new Set(L.modules(s)).size, L.modules(s).length, step + ': powtórzony moduł');
+  }
   assert.deepStrictEqual(L.sanitize({ portrait: screens }).portrait, screens, step + ': nie przetrwa zapisu');
 }
 
@@ -22,6 +22,15 @@ for (const right of ['map', 'camera', 'split']) {
 }
 assert.deepStrictEqual(L.sanitize({ portrait: [{ m: 'zly' }], landscape: 'x' }), L.defaults());
 assert.deepStrictEqual(L.sanitize(null), L.defaults());
+
+// Te same moduły na dwóch ekranach (zgłoszony błąd)
+let two = [{ m: 'controls' }, { m: 'controls' }];
+for (const i of [0, 1]) {
+  for (const m of ['speed', 'average', i ? 'camera' : 'map']) two = L.addBeside(two, i, '', 'col', m);
+}
+assert.deepStrictEqual(two.map((s) => L.modules(s).sort()),
+  [['average', 'controls', 'map', 'speed'], ['average', 'camera', 'controls', 'speed']]);
+valid(two, 'dwa ekrany');
 
 // Losowe ciągi operacji nie mogą zepsuć układu
 let seed = 1;
@@ -47,6 +56,12 @@ for (let step = 0; step < 100000; step++) {
   const label = step + ' ' + op + ' ' + JSON.stringify(args) + ' ' + before;
   assert.strictEqual(JSON.stringify(screens), before, label + ': zmienione wejście');
   valid(next, label);
+  // Zmiana jednego ekranu nie rusza pozostałych
+  if (!['addScreen', 'removeScreen', 'moveScreen'].includes(op)) {
+    screens.forEach((s, other) => {
+      if (other !== i) assert.deepStrictEqual(next[other], s, label + ': zmieniony inny ekran');
+    });
+  }
   if (op === 'addBeside' && next !== screens) assert(L.modules(next[i]).includes(args[3]), label + ': brak dodanego');
   if (op === 'setModule' && next !== screens) assert.strictEqual(L.at(next[i], path)?.m ?? args[2], args[2], label);
   screens = next;
