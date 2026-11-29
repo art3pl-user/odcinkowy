@@ -924,6 +924,23 @@ body.autohide.bar-shown[data-view="measure"] header { transform: none; visibilit
 :root[data-theme="night"] body.saving .leaflet-tile-pane { filter: brightness(0.55); }
 body.saving.flash::after { animation: none; }
 
+/* Druga otwarta kopia aplikacji */
+#instance {
+  position: fixed;
+  z-index: 4500;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px calc(24px + var(--right)) 24px calc(24px + var(--left));
+  background: var(--bg);
+  text-align: center;
+  line-height: 1.5;
+}
+#instance .action { width: 100%; max-width: 320px; }
+
 /* ---------- Edytor układu ---------- */
 
 #editor {

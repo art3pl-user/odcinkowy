@@ -5,6 +5,7 @@
 
   const API = 'https://api.github.com/repos/art3pl-user/odcinkowy/issues';
   const SESSION_KEY = 'odcinkowy.zgloszenia';
+  const PAGE_SIZE = 50;
   const NEAR_M = 200;      // tak blisko istniejącego początku to prawdopodobnie duplikat
 
   const el = (id) => document.getElementById(id);
@@ -109,14 +110,28 @@
     return item;
   }
 
-  async function load() {
+  // GitHub podaje adres następnej strony w nagłówku Link
+  const nextPage = (response) =>
+    /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('Link') || '')?.[1] || null;
+
+  let next = null;
+  let count = 0;
+
+  // more: dopisuje kolejną, starszą stronę
+  async function load(more) {
     const mine = ++request;
+    const url = more === true ? next : API + '?per_page=' + PAGE_SIZE + '&state=' + el('state').value;
+    el('more').disabled = true;
     el('message').textContent = 'Pobieram…';
-    el('issues').replaceChildren();
+    if (more !== true) {
+      next = null;
+      count = 0;
+      el('more').hidden = true;
+      el('issues').replaceChildren();
+    }
     try {
       await loadKnown();
-      const response = await fetch(API + '?per_page=50&state=' + el('state').value,
-        { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-cache' });
+      const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-cache' });
       if (!response.ok) {
         throw new Error(response.status === 403 || response.status === 429
           ? 'GitHub chwilowo ogranicza liczbę zapytań. Spróbuj za kilkadziesiąt minut.'
@@ -124,10 +139,19 @@
       }
       const issues = (await response.json()).filter((i) => !i.pull_request);
       if (mine !== request) return;
-      el('issues').replaceChildren(...issues.map(issueItem));
-      el('message').textContent = issues.length ? 'Zgłoszeń: ' + issues.length : 'Brak zgłoszeń.';
+      next = nextPage(response);
+      // Adres z nagłówka przyjmujemy tylko, gdy prowadzi do GitHuba
+      if (next && !next.startsWith('https://api.github.com/')) next = null;
+      count += issues.length;
+      el('issues').append(...issues.map(issueItem));
+      el('more').hidden = !next;
+      el('message').textContent = count
+        ? 'Zgłoszeń: ' + count + (next ? ' (są starsze)' : '')
+        : (next ? 'Na tej stronie same propozycje zmian — pokaż starsze.' : 'Brak zgłoszeń.');
     } catch (err) {
       if (mine === request) el('message').textContent = err.message || 'Brak połączenia';
+    } finally {
+      if (mine === request) el('more').disabled = false;
     }
   }
 
@@ -155,8 +179,9 @@
     enter();
   });
 
-  el('reload').addEventListener('click', load);
-  el('state').addEventListener('change', load);
+  el('reload').addEventListener('click', () => load());
+  el('state').addEventListener('change', () => load());
+  el('more').addEventListener('click', () => load(true));
   el('logout').addEventListener('click', () => {
     sessionStorage.removeItem(SESSION_KEY);
     location.reload();

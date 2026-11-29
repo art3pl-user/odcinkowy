@@ -1,7 +1,9 @@
 {
-  "version": "2.8.1",
+  "version": "2.8.2",
   "date": "2026-11-29",
   "notes": [
-    "Pomiar nie przeciąga się, gdy przy końcu odcinka zabraknie sygnału GPS (np. w tunelu)"
+    "Przed skróceniem pętli nagrań aplikacja pyta, co zrobić z nagraniami, które się nie zmieszczą",
+    "Aplikacja działa tylko w jednym oknie naraz, więc kopie nie nadpisują sobie danych",
+    "Strona zgłoszeń pokazuje też starsze pozycje"
   ]
 }

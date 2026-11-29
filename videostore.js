@@ -88,15 +88,21 @@
 
     // Pętla trzyma co najmniej keepMs ostatnich niezachowanych nagrań. Liczymy czas,
     // nie liczbę plików, więc kilka krótkich klipów nie wypchnie dłuższego.
-    async prune(keepMs) {
+    // Zwraca nagrania, które się w niej nie mieszczą.
+    async excess(keepMs) {
       const loop = (await api.all())
         .filter((c) => c.finished && !c.saved)
         .sort((a, b) => b.startedAt - a.startedAt);
       let kept = 0;
-      for (const clip of loop) {
-        if (kept >= keepMs) await api.removeFromLoop(clip.id);
-        else kept += clip.endedAt - clip.startedAt;
-      }
+      return loop.filter((clip) => {
+        if (kept >= keepMs) return true;
+        kept += clip.endedAt - clip.startedAt;
+        return false;
+      });
+    },
+
+    async prune(keepMs) {
+      for (const clip of await api.excess(keepMs)) await api.removeFromLoop(clip.id);
     },
 
     // Klipy przerwane zamknięciem aplikacji nadają się do odtworzenia

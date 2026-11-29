@@ -174,14 +174,59 @@
     Motion.update(true);
     renderSettings();
   });
-  for (const [id, name] of [['setting-clip', 'clipMinutes'], ['setting-loop', 'loopClips']]) {
+  // Krótsza pętla usuwa starsze nagrania, więc przed zmianą pytamy
+  function loopSetting(id, name) {
     const select = el(id);
-    select.value = String(Storage_.settings()[name]);
-    select.addEventListener('change', () => {
-      Storage_.setSetting(name, Number(select.value));
+    const show = () => {
+      select.value = String(Storage_.settings()[name]);
+      select.dispatchEvent(new Event('change'));
+    };
+    const apply = (value) => {
+      Storage_.setSetting(name, value);
+      show();
       renderSettings();
+    };
+    select.value = String(Storage_.settings()[name]);
+    select.addEventListener('change', async () => {
+      const value = Number(select.value);
+      if (value === Storage_.settings()[name]) return;
+      // Do czasu decyzji obowiązuje i jest widoczne dotychczasowe ustawienie
+      select.value = String(Storage_.settings()[name]);
+      let lost;
+      try {
+        lost = await Recorder.excess({ ...Storage_.settings(), [name]: value });
+      } catch (err) {
+        console.error(err);
+        UI.toast('Nie można sprawdzić nagrań — ustawienie bez zmian');
+        return;
+      }
+      if (!lost.length) {
+        apply(value);
+        return;
+      }
+      const size = Math.round(lost.reduce((sum, c) => sum + c.size, 0) / 1e6);
+      Sheet.choose('Nagrania, które nie zmieszczą się w nowej pętli: ' + lost.length + ' (' + size + ' MB)', [
+        { value: 'keep', label: 'Zachowaj je w „Zapisanych”' },
+        { value: 'delete', label: 'Usuń je z telefonu' },
+        { value: 'cancel', label: 'Anuluj zmianę' },
+      ], async (choice) => {
+        if (choice === 'cancel') return;
+        try {
+          if (choice === 'keep') {
+            for (const clip of lost) await VideoStore.update(clip.id, { saved: true });
+          }
+          apply(value);
+          await Recorder.prune();
+        } catch (err) {
+          console.error(err);
+          UI.toast('Nie udało się zmienić nagrań');
+        }
+      });
     });
+    show();
   }
+  loopSetting('setting-clip', 'clipMinutes');
+  loopSetting('setting-loop', 'loopClips');
 
   const impact = el('setting-impact');
   impact.value = String(Storage_.settings().impactG);
@@ -223,6 +268,8 @@
   // dopiero potem GPS i kamera
   route();
   Startup.run()
+    // Pomiar i kamera ruszają tylko w jednym oknie; przejęcie najpierw je zatrzymuje
+    .then(() => Instance.acquire(() => Promise.all([Measure.shutdown(), Recorder.shutdown()])))
     .then(() => Storage_.recoverTrips())
     .catch(console.error)
     .then(() => {

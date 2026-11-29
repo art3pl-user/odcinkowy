@@ -485,7 +485,7 @@
   // ---------- Zdarzenia ----------
 
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-action="toggle"]')) return;
+    if (!ready || !e.target.closest('[data-action="toggle"]')) return;
     if (trip) {
       stop();
     } else {
@@ -509,6 +509,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       movedAt = Date.now();
+      if (!ready) return;
       keepScreenOn();
       watchGps();
     } else {
@@ -537,6 +538,15 @@
       render();
       setInterval(render, 500);
       setInterval(checkIdle, 30000);
+    },
+    // Zapisuje trwający pomiar i wyłącza GPS
+    async shutdown() {
+      ready = false;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      if (trip) await stop();
+      showControls();
+      if (wakeLock && !wakeLock.released) await wakeLock.release().catch(() => {});
     },
     correction: () => correction,
     setCorrection(value) {

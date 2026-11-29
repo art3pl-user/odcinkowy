@@ -41,7 +41,7 @@
   const settings = () => Storage_.settings();
   const wantedMode = () => (settings().saving ? MODES.saving : MODES.normal);
   // Z zapasem 2 s, bo klip bywa o ułamek sekundy dłuższy lub krótszy od ustawionego
-  const loopMs = () => settings().loopClips * (settings().clipMinutes * 60000 - 2000);
+  const loopMs = ({ clipMinutes, loopClips } = settings()) => loopClips * (clipMinutes * 60000 - 2000);
 
   const boxes = () => Dashboard.all('camera');
 
@@ -143,15 +143,17 @@
         .then(() => VideoStore.addChunk({ ...clip }, seq, event.data))
         .catch(storageFailed);
     };
-    media.onstop = () => {
-      entry.queue = entry.queue.then(async () => {
-        if (!clip.size) return;
-        clip.finished = true;
-        await VideoStore.put({ ...clip });
-        await VideoStore.prune(loopMs());
-        root.Recordings?.refresh();
-      }).catch(storageFailed);
-    };
+    entry.done = new Promise((resolve) => {
+      media.onstop = () => {
+        entry.queue = entry.queue.then(async () => {
+          if (!clip.size) return;
+          clip.finished = true;
+          await VideoStore.put({ ...clip });
+          await VideoStore.prune(loopMs());
+          root.Recordings?.refresh();
+        }).catch(storageFailed).then(resolve);
+      };
+    });
     media.onerror = (event) => {
       console.error(event.error || event);
       if (current === entry) fail('Błąd nagrywania');
@@ -401,5 +403,15 @@
     },
     activeId: () => current?.clip.id ?? null,
     freeSpace,
+    // Nagrania, które usunęłaby pętla o podanych ustawieniach
+    excess: (next) => VideoStore.excess(loopMs(next)),
+    prune: () => VideoStore.prune(loopMs()),
+    // Zatrzymuje nagrywanie na dobre i czeka na zapis ostatniego klipu
+    async shutdown() {
+      ready = false;
+      const last = current;
+      stop();
+      await last?.done;
+    },
   };
 })(this);
