@@ -60,6 +60,7 @@
         node('span', 'trip-average', UI.speed(average) + ' km/h'),
         node('span', 'trip-details', UI.km(t.distanceM) + ' · ' + UI.duration(t.seconds) +
           (t.interrupted ? ' · przerwany' : '') + (t.incomplete ? ' · bez końca odcinka' : '') +
+          (t.estimated ? ' · koniec oszacowany (przerwa GPS)' : '') +
           (t.sectionName ? ' · ' + t.sectionName : '')),
       );
       const item = node('li');

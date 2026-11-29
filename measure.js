@@ -363,7 +363,7 @@
       if (ours && event.type === 'end') {
         tracker.update(event.at);
         recordPoint();
-        stop();
+        stop(event.estimated ? { estimated: true } : undefined);
       } else if (ours && event.type === 'abandon') {
         stop({ incomplete: true });
       }

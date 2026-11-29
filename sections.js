@@ -3,7 +3,15 @@
   'use strict';
 
   const PASS_RADIUS_M = 60;      // w takiej odległości uznajemy punkt za miniony
-  const MAX_GAP_S = 15;          // dłuższa przerwa w GPS — nie zgadujemy, co się stało
+  const MAX_GAP_S = 15;          // dłuższa przerwa w GPS — kierunek liczymy od nowa
+  const MAX_ESTIMATE_S = 180;    // po dłuższej przerwie nie szacujemy chwili minięcia końca
+  const GAP_ANGLE = 75;          // zgodność prostej przez przerwę z kierunkiem na końcu
+  const GAP_MIN_MS = 3;          // wolniej lub szybciej (m/s) oszacowanie byłoby zmyśleniem
+  const GAP_MAX_MS = 70;
+  const GAP_MAX_OFF_M = 400;     // droga w tunelu może odbiegać od prostej
+  const BEHIND_ANGLE = 120;      // koniec za plecami
+  const BEHIND_M = 200;
+  const BEHIND_SHARE = 0.8;      // tyle odcinka trzeba mieć za sobą
   const MIN_MOVE_M = 15;         // mniejszy ruch nie wyznacza pewnie kierunku jazdy
   const PASS_ANGLE = 60;         // zgodność kierunku jazdy przy mijaniu punktu
   const AHEAD_ANGLE = 45;        // punkt musi być przed nami
@@ -81,6 +89,7 @@
     let sections = [];
     let previous = null;             // punkt, od którego liczymy kierunek i przejazd
     let lastT = null;                // czas ostatniego odczytu
+    let seen = null;                 // ostatni odczyt, także bez wyraźnego ruchu
     let inside = null;               // { section, travelled, anchor, endWarned }
     const warned = new Set();        // odcinki, przed którymi już ostrzegliśmy
     const passed = new Map();        // punkt -> czas ostatniego minięcia
@@ -140,6 +149,42 @@
       }
     }
 
+    // Koniec minięty w czasie przerwy w sygnale (np. wyjazd z tunelu): jeśli leży
+    // między ostatnim a pierwszym odczytem, chwilę minięcia szacujemy z proporcji
+    function checkGap(from, to, events) {
+      if (!inside) return;
+      inside.lostSignal = true;
+      const s = inside.section;
+      const length = distance(from, to);
+      const seconds = (to.t - from.t) / 1000;
+      if (seconds > MAX_ESTIMATE_S || length / seconds < GAP_MIN_MS || length / seconds > GAP_MAX_MS) return;
+      const ab = offset(from, to);
+      const ap = offset(from, s.end);
+      const k = (ap.x * ab.x + ap.y * ab.y) / length ** 2;
+      if (k < 0 || k >= 1) return;
+      const off = Math.hypot(ap.x - k * ab.x, ap.y - k * ab.y);
+      if (off > Math.min(GAP_MAX_OFF_M, Math.max(PASS_RADIUS_M, length / 4))) return;
+      if (angle(bearing(from, to), s.end.heading) > GAP_ANGLE) return;
+      const first = distance(from, s.end);
+      const share = first / (first + distance(s.end, to));
+      const at = { ...to, lat: s.end.lat, lon: s.end.lon, t: Math.round(from.t + (to.t - from.t) * share) };
+      events.push({ type: 'end', section: s, at, estimated: true });
+      inside = null;
+    }
+
+    // Po przerwie w sygnale koniec został wyraźnie za nami, ale nie wiadomo kiedy —
+    // pomiar kończymy jako niepełny, zamiast ciągnąć go dalej
+    function checkBehind(b, course, events) {
+      if (!inside?.lostSignal) return;
+      const s = inside.section;
+      const d = distance(b, s.end);
+      const length = s.lengthM || distance(s.start, s.end);
+      if (d < BEHIND_M || inside.travelled < length * BEHIND_SHARE) return;
+      if (angle(course, bearing(b, s.end)) <= BEHIND_ANGLE) return;
+      events.push({ type: 'abandon', section: s, at: b, gap: true });
+      inside = null;
+    }
+
     function findUpcoming(b, course, approachM) {
       let nearest = null;
       for (const s of sections) {
@@ -165,6 +210,8 @@
         // Po przerwie w sygnale zaczynamy od nowa
         const a = lastT !== null && (fix.t - lastT) / 1000 <= MAX_GAP_S ? previous : null;
         lastT = fix.t;
+        if (!a && seen) checkGap(seen, fix, events);
+        seen = fix;
         // Przy powolnej jeździe czekamy, aż uzbiera się wyraźne przemieszczenie
         if (a && distance(a, fix) < MIN_MOVE_M) {
           return { events, upcoming: null, inside: status(fix), idle: true };
@@ -188,6 +235,7 @@
           }
         }
         checkOverrun(fix, events);
+        if (a) checkBehind(fix, bearing(a, fix), events);
         return { events, upcoming, inside: status(fix) };
       },
     };

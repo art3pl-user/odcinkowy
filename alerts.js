@@ -85,7 +85,9 @@
         } else {
           const titles = { start: 'Początek odcinka', end: 'Koniec odcinka', abandon: 'Nie minięto końca odcinka' };
           signal(event.type);
-          show(event.type, titles[event.type], limit(s) + s.name);
+          const title = event.estimated ? 'Koniec odcinka (szacowany)'
+            : event.gap ? 'Koniec minięty bez sygnału GPS' : titles[event.type];
+          show(event.type, title, limit(s) + s.name);
           holdUntil = Date.now() + 5000;
         }
       }
