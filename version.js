@@ -3,12 +3,11 @@
   'use strict';
 
   const release = {
-    version: '2.7.0',
+    version: '2.7.1',
     date: '2026-11-29',
     notes: [
-      'Mapa obraca się w kierunku jazdy i sama dobiera przybliżenie',
-      'Ekran pomiaru zajmuje cały wyświetlacz',
-      'Belka menu pokazuje się po dotknięciu ekranu (można to wyłączyć w Konfiguracji)',
+      'Lepsze dopasowanie do różnych ekranów w pionie i poziomie',
+      'Nowe ustawienie: margines od krawędzi (Konfiguracja → Mapa i ekran)',
     ],
   };
 

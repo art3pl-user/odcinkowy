@@ -371,6 +371,16 @@
         <span>Automatyczne przybliżanie<small>Bliżej przy zakrętach, dalej na prostej</small></span>
         <input id="setting-mapAutoZoom" class="switch" type="checkbox" role="switch">
       </label>
+      <div class="item">
+        <span>Margines od krawędzi<small>Zwiększ, jeśli ekran obcina przyciski lub rogi</small></span>
+        <select id="setting-edge" aria-label="Margines od krawędzi">
+          <option value="0">Brak</option>
+          <option value="6">Mały</option>
+          <option value="14">Średni</option>
+          <option value="24">Duży</option>
+          <option value="36">Bardzo duży</option>
+        </select>
+      </div>
       <label class="item">
         <span>Ukrywaj belkę menu<small>Na ekranie pomiaru pokazuje się po dotknięciu</small></span>
         <input id="setting-autoHide" class="switch" type="checkbox" role="switch">
@@ -573,6 +583,7 @@
   <script src="sections.js"></script>
   <script src="storage.js"></script>
   <script src="ui.js"></script>
+  <script src="fit.js"></script>
   <script src="layout.js"></script>
   <script src="theme.js"></script>
   <script src="startup.js"></script>

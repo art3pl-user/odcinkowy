@@ -1,6 +1,6 @@
 // Działanie offline i aktualizacje. Każda wersja ma własny komplet plików,
 // więc aplikacja nigdy nie miesza starych i nowych.
-const VERSION = '2.7.0';
+const VERSION = '2.7.1';
 const CACHE = 'odcinkowy-' + VERSION;
 const FILES = [
   './',
@@ -15,6 +15,7 @@ const FILES = [
   'sections.js',
   'storage.js',
   'ui.js',
+  'fit.js',
   'layout.js',
   'alerts.js',
   'database.js',

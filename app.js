@@ -147,6 +147,14 @@
   tolerance.value = String(Storage_.settings().limitTolerance);
   tolerance.addEventListener('change', () => Storage_.setSetting('limitTolerance', Number(tolerance.value)));
 
+  const edge = el('setting-edge');
+  edge.value = String(Storage_.settings().edge);
+  Fit.setEdge(Storage_.settings().edge);
+  edge.addEventListener('change', () => {
+    Storage_.setSetting('edge', Number(edge.value));
+    Fit.setEdge(Number(edge.value));
+  });
+
   const approach = el('setting-approach');
   approach.value = String(Storage_.settings().approachM);
   approach.addEventListener('change', () => Storage_.setSetting('approachM', Number(approach.value)));

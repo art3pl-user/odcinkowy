@@ -44,6 +44,9 @@
   --left: env(safe-area-inset-left, 0px);
   --header: calc(60px + var(--top));
   --radius: 22px;
+  --edge: 6px;
+  /* Napisy i odstępy rosną i maleją razem z ekranem */
+  font-size: clamp(84%, 47% + 2.2vmin, 112%);
 }
 
 html, body {
@@ -58,8 +61,8 @@ html, body {
 
 body {
   position: fixed;
-  inset: 0;
-  height: auto;
+  inset: 0 0 auto 0;
+  height: var(--app-height, 100%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -184,8 +187,13 @@ main {
 /* ---------- Pomiar ---------- */
 
 /* Ekran pomiaru zajmuje całą powierzchnię; omijamy tylko wycięcia i belki telefonu */
-#view-measure { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 0 var(--right) var(--bottom) var(--left); }
-body.autohide #view-measure { padding-top: var(--top); }
+#view-measure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 max(var(--right), var(--edge)) max(var(--bottom), var(--edge)) max(var(--left), var(--edge));
+}
+body.autohide #view-measure { padding-top: max(var(--top), var(--edge)); }
 
 /* Ekrany przewijane w bok; każdy zajmuje całą szerokość */
 #screens {
@@ -217,13 +225,11 @@ body.autohide #view-measure { padding-top: var(--top); }
 .camera-off { border: 1px dashed var(--line); border-radius: var(--radius); font-size: 0.85rem; }
 .camera-off a { color: var(--blue); }
 
-/* Kropki leżą na ekranie, żeby nie zabierać miejsca */
-#dots { position: absolute; z-index: 1100; top: var(--top); left: 50%; transform: translateX(-50%); display: flex; border-radius: 0 0 12px 12px; background: color-mix(in srgb, var(--surface) 75%, transparent); }
-body:not(.autohide) #dots { top: 0; }
-#view-measure:has(#dots:not([hidden])) .panel { padding-top: 20px; }
-#dots button { width: 36px; height: 22px; display: grid; place-items: center; border: 0; background: transparent; }
-#dots button::after { content: ""; width: 8px; height: 8px; border-radius: 8px; background: var(--muted); opacity: 0.45; }
-#dots button[aria-current]::after { width: 18px; background: var(--gold); opacity: 1; }
+/* Cienki rząd kropek, który nie zasłania treści */
+#dots { flex: none; display: flex; justify-content: center; }
+#dots button { width: 34px; height: 14px; display: grid; place-items: center; border: 0; background: transparent; }
+#dots button::after { content: ""; width: 7px; height: 7px; border-radius: 7px; background: var(--muted); opacity: 0.45; }
+#dots button[aria-current]::after { width: 16px; background: var(--gold); opacity: 1; }
 
 /* Przyciski: w pionie menu i motyw są w nagłówku */
 .tile[data-module="controls"] { container-type: size; flex-direction: row; gap: 6px; }
@@ -864,7 +870,41 @@ body.flash::after {
 
 #screens .panel, #screens .map-box, #screens .camera, #screens .camera-off, #screens .toggle, #screens .map-show { border-radius: 8px; box-shadow: none; }
 #screens .map-box { border: 0; }
-#nav-bar { margin: 0; border-radius: 8px; }
+#nav-bar { margin: 0; border-radius: 8px; padding-top: 3px; padding-bottom: 3px; }
+/* Długie nazwy nie mogą rozpychać ekranu */
+#nav-bar strong, .turn-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+#screens .panel, #screens .camera-off { overflow: hidden; }
+.stats dd { white-space: nowrap; }
+.tile .stats dd { font-size: min(1.15rem, 11cqw); }
+/* Bardzo wąskie pole: dystans nad czasem, ciaśniejsze podpisy */
+@container (max-width: 160px) {
+  .tile .stats { grid-template-columns: 1fr; }
+  .tile .stats div + div { border-left: 0; }
+  .tile .stats dd { font-size: min(0.95rem, 13cqw); }
+  .tile .panel h2 { letter-spacing: 0.02em; }
+}
+
+/* Podgląd kamery w małym polu */
+.camera { container-type: size; }
+.camera-bar { flex-wrap: wrap; justify-content: flex-end; }
+@container (max-width: 260px) {
+  .camera-bar { gap: 4px; font-size: 0.7rem; }
+  .camera-bar button { min-width: 32px; min-height: 30px; padding: 0 7px; }
+  .camera-bar .camera-size { font-size: 1rem; }
+  .camera-state { padding: 3px 5px; white-space: nowrap; }
+}
+@container (max-width: 130px) {
+  .camera-bar .camera-state { font-size: 0.6rem; padding: 2px 3px; }
+}
+
+/* Niskie pole wskazówki: mniejsza strzałka i jeden wiersz opisu, przyciski zostają */
+@container (max-height: 160px) {
+  .panel.turn { gap: 2px; padding: 3px; }
+  .turn-arrow { font-size: min(24cqh, 22cqw); }
+  .turn-distance { font-size: min(22cqh, 15cqw); }
+  .turn-text { -webkit-line-clamp: 1; line-clamp: 1; }
+  .turn-buttons button { min-height: 28px; }
+}
 
 body.autohide[data-view="measure"] header {
   position: fixed;

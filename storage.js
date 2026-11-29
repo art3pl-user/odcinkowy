@@ -8,7 +8,7 @@
   const SETTINGS_KEY = 'odcinkowy.settings';
   const DEFAULTS = {
     auto: false, sound: true, approachM: 800,
-    mapRotate: true, mapAutoZoom: true, autoHide: true, voice: true, reroute: true, limits: false, limitTolerance: 10, recording: false, clipMinutes: 5, loopClips: 5, impactG: 2.5, hiddenMaps: [], theme: 'auto',
+    edge: 6, mapRotate: true, mapAutoZoom: true, autoHide: true, voice: true, reroute: true, limits: false, limitTolerance: 10, recording: false, clipMinutes: 5, loopClips: 5, impactG: 2.5, hiddenMaps: [], theme: 'auto',
   };
 
   let dbPromise = null;
