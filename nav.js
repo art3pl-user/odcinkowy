@@ -11,6 +11,7 @@
   const WINDOW_BACK_M = 150;     // najpierw szukamy w pobliżu poprzedniego miejsca
   const WINDOW_AHEAD_M = 2000;
   const LOST_M = 60;
+  const MIN_ROUTE_M = 20;
 
   const RAD = Math.PI / 180;
   const METERS_LAT = RAD * 6371000;
@@ -101,6 +102,8 @@
     if (!coordinates || coordinates.length < 2) return null;
     const points = coordinates.map(([lon, lat]) => [lat, lon]);
     const length = measure(points)[points.length - 1];
+    // Cel tam, gdzie stoimy, to nie trasa
+    if (length < MIN_ROUTE_M) return null;
     const steps = found.legs.flatMap((leg) => leg.steps);
     // Długości kroków skalujemy do długości liczonej z punktów trasy
     const scale = found.distance > 0 ? length / found.distance : 1;
@@ -131,8 +134,8 @@
       const dx = (points[i + 1][1] - fix.lon) * scale - ax;
       const dy = (points[i + 1][0] - fix.lat) * METERS_LAT - ay;
       const length2 = dx * dx + dy * dy;
-      if (!length2) continue;
-      const k = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length2));
+      // Powtórzony punkt trasy to odcinek o zerowej długości — liczy się jako punkt
+      const k = length2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length2)) : 0;
       const off = Math.hypot(ax + k * dx, ay + k * dy);
       if (!best || off < best.off) {
         best = {
@@ -253,9 +256,9 @@
   const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
   // Decyduje, kiedy i co powiedzieć. Każdy manewr ma trzy progi: daleko, blisko, teraz.
-  function createAnnouncer() {
+  // sections: odcinki już zapowiedziane — po przeliczeniu trasy ich nie powtarzamy
+  function createAnnouncer(sections = new Set()) {
     const spoken = new Map();      // miejsce manewru → najwyższy wypowiedziany próg
-    const sections = new Set();
 
     function maneuver(place, speedKmh) {
       const { next, toNextM } = place;

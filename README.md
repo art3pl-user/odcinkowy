@@ -25,7 +25,7 @@ Nawigacja korzysta z publicznych usług: wyszukiwarki [Photon](https://photon.ko
 [FOSSGIS OSRM](https://routing.openstreetmap.de/about.html) (adresy w `nav.js`). Obie są przeznaczone do
 umiarkowanego użycia (serwer tras: najwyżej 1 zapytanie na sekundę) i nie gwarantują działania.
 
-Test obracania i przybliżania mapy: `node tools/check_follow.js`
+Testy logiki: `node tools/check_follow.js`, `node tools/check_sections.js` (oraz pozostałe `tools/check_*.js`)
 
 ## Wspólna baza odcinków
 

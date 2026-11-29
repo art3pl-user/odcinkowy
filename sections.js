@@ -8,6 +8,7 @@
   const PASS_ANGLE = 60;         // zgodność kierunku jazdy przy mijaniu punktu
   const AHEAD_ANGLE = 45;        // punkt musi być przed nami
   const APPROACH_ANGLE = 75;     // luźniej przed punktem, bo droga może skręcać
+  const SAME_START_M = 120;      // tak bliskie początki to jeden punkt pomiaru
   const REPEAT_S = 120;          // ten sam punkt nie zadziała ponownie przez tyle sekund
   const REARM_M = 500;           // po oddaleniu się ostrzegamy od nowa
   const ODOMETER_STEP_M = 30;    // krok licznika drogi (odporny na drgania GPS)
@@ -114,7 +115,11 @@
       }
       if (best) {
         if (inside) events.push({ type: 'abandon', section: inside.section, at: best.at });
-        passed.set(best.section.id, b.t);
+        // Powtórzone wpisy o tym samym początku nie mogą zaraz przejąć pomiaru
+        for (const s of sections) {
+          if (distance(s.start, best.section.start) <= SAME_START_M &&
+              angle(s.start.heading, best.section.start.heading) <= PASS_ANGLE) passed.set(s.id, b.t);
+        }
         inside = {
           section: best.section, enteredAt: best.at.t, travelled: 0, anchor: best.at, endWarned: false,
         };

@@ -14,7 +14,16 @@
           request.result.createObjectStore('clips', { keyPath: 'id' });
           request.result.createObjectStore('chunks', { keyPath: ['clip', 'seq'] });
         };
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+          const db = request.result;
+          // Przeglądarka potrafi zerwać połączenie — przy następnej operacji łączymy od nowa
+          db.onclose = () => { dbPromise = null; };
+          db.onversionchange = () => {
+            db.close();
+            dbPromise = null;
+          };
+          resolve(db);
+        };
         request.onerror = () => reject(request.error);
       }).catch((err) => {
         dbPromise = null;

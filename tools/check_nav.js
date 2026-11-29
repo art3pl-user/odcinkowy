@@ -128,4 +128,18 @@ for (let t = 1; t < 200; t++) {
     }
   }
 }
+// Cel tam, gdzie stoimy, oraz powtórzony punkt trasy
+const here = { code: 'Ok', routes: [{ distance: 0, duration: 0,
+  geometry: { coordinates: [[21, 52], [21, 52]] },
+  legs: [{ steps: [{ distance: 0, duration: 0, maneuver: { type: 'arrive' } }] }] }] };
+assert.strictEqual(N.route(here, {}), null);
+const doubled = { destination: {}, points: [[52, 21], [52, 21]], maneuvers: trip.maneuvers, seconds: 1 };
+assert(N.progress(doubled, N.measure(doubled.points), { lat: 52.001, lon: 21 }).off > 100);
+// Po przeliczeniu trasy odcinek nie jest zapowiadany drugi raz
+const warned = new Set();
+const approach = () => N.createAnnouncer(warned).update(
+  { along: 0, toNextM: 5000, next: { at: 5000, arrow: '→', text: 'Skręć w prawo' } }, 90,
+  [{ from: 800, section: { id: 's' } }]);
+assert(approach().includes('odcinkowy'));
+assert(!approach().includes('odcinkowy'));
 console.log('Nawigacja: OK');

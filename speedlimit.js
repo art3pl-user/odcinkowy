@@ -45,7 +45,16 @@
         request.onupgradeneeded = () => request.result
           .createObjectStore('cells', { keyPath: 'key' })
           .createIndex('fetchedAt', 'fetchedAt');
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+          const db = request.result;
+          // Przeglądarka potrafi zerwać połączenie — przy następnej operacji łączymy od nowa
+          db.onclose = () => { dbPromise = null; };
+          db.onversionchange = () => {
+            db.close();
+            dbPromise = null;
+          };
+          resolve(db);
+        };
         request.onerror = () => reject(request.error);
       }).catch((err) => {
         dbPromise = null;
@@ -112,17 +121,23 @@
     return { key, fetchedAt: Date.now(), ways: data.elements.map(Limits.compact).filter(Boolean) };
   }
 
+  // Zapamiętane obszary odczytujemy także w czasie trwającego pobierania
+  async function recall(keys) {
+    for (const key of keys) {
+      if (memory.has(key)) continue;
+      const cell = await run('readonly', (cells) => cells.get(key)).catch(() => null);
+      if (cell) remember(key, cell);
+    }
+  }
+
   // Dostarcza jeden brakujący lub nieświeży obszar na raz
   async function load(keys) {
+    await recall(keys);
     if (busy) return;
     busy = true;
     try {
       for (const key of keys) {
-        let cell = memory.get(key);
-        if (!cell) {
-          cell = await run('readonly', (cells) => cells.get(key)).catch(() => null);
-          if (cell) remember(key, cell);
-        }
+        const cell = memory.get(key);
         if (cell && Date.now() - cell.fetchedAt < FRESH_MS) continue;
         // Nieświeże dane nadal służą, gdy nie da się pobrać nowych
         if (Date.now() < nextAt) continue;

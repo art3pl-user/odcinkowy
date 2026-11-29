@@ -1,6 +1,6 @@
 // Działanie offline i aktualizacje. Każda wersja ma własny komplet plików,
 // więc aplikacja nigdy nie miesza starych i nowych.
-const VERSION = '2.7.1';
+const VERSION = '2.8.0';
 const CACHE = 'odcinkowy-' + VERSION;
 const FILES = [
   './',
@@ -47,6 +47,7 @@ const FILES = [
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
 ];
+const DATA_TIMEOUT_MS = 4000;
 const DATA = /\/data\/[^/]+\.json$/;     // baza odcinków: zawsze najpierw z sieci
 const OLD_SCHEME = /^odcinkowy-v\d+$/;   // pamięć wersji sprzed ekranu aktualizacji
 
@@ -56,7 +57,8 @@ async function report(done) {
 }
 
 async function install() {
-  const upgradeFromOld = (await caches.keys()).some((key) => OLD_SCHEME.test(key));
+  const existing = await caches.keys();
+  const upgradeFromOld = existing.some((key) => OLD_SCHEME.test(key));
   const cache = await caches.open(CACHE);
   try {
     let done = 0;
@@ -69,11 +71,30 @@ async function install() {
       await report(++done);
     }
   } catch (err) {
-    await caches.delete(CACHE);
+    // Nie kasujemy kompletu plików, z którego aplikacja już korzysta
+    if (!existing.includes(CACHE)) await caches.delete(CACHE);
     throw err;
   }
   // Stare wydania nie umieją poprosić o przełączenie, więc robimy to sami
   if (upgradeFromOld) await self.skipWaiting();
+}
+
+// Baza odcinków: z sieci tylko wtedy, gdy przyszła szybko i jest poprawna.
+// Błąd serwera, strona logowania Wi-Fi albo słaby zasięg dają zapisaną kopię.
+async function sections(event, cache, path) {
+  const stored = await cache.match(path, { ignoreSearch: true });
+  const fresh = (async () => {
+    const response = await fetch(event.request, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(path + ': ' + response.status);
+    const data = await response.clone().json();
+    if (!Array.isArray(data?.sections)) throw new Error(path + ': zła zawartość');
+    await cache.put(path, response.clone());
+    return response;
+  })();
+  event.waitUntil(fresh.catch(() => {}));
+  if (!stored) return fresh.catch(() => Response.error());
+  const late = new Promise((resolve) => setTimeout(resolve, DATA_TIMEOUT_MS, stored));
+  return Promise.race([fresh.catch(() => stored), late]);
 }
 
 self.addEventListener('install', (event) => event.waitUntil(install()));
@@ -101,15 +122,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    if (DATA.test(url.pathname)) {
-      try {
-        const response = await fetch(request, { cache: 'no-cache' });
-        if (response.ok) event.waitUntil(cache.put(url.pathname, response.clone()));
-        return response;
-      } catch (e) {
-        return (await cache.match(request, { ignoreSearch: true })) || Response.error();
-      }
-    }
+    if (DATA.test(url.pathname)) return sections(event, cache, url.pathname);
     return (await cache.match(request, { ignoreSearch: true })) || fetch(request);
   })());
 });

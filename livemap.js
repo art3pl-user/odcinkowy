@@ -21,6 +21,7 @@
     let fix = null;
     let angle = 0;               // bieżący obrót w stopniach (bez zawijania na 360)
     let size = '';               // rozmiar ustawiony dla obracanej mapy
+    let shown = '';              // ostatnio ustawiony widok — bez zmian nie rysujemy
     const pointers = new Map();
 
     // Obracana mapa to kwadrat o boku równym przekątnej pola, żeby nie było pustych rogów
@@ -46,7 +47,8 @@
       const rotating = following && settings().mapRotate && view.bearing !== null;
       resize(rotating);
       angle = rotating ? Follow.continuous(angle, -view.bearing) : 0;
-      element.style.transform = rotating ? 'rotate(' + angle + 'deg)' : '';
+      const transform = rotating ? 'rotate(' + Math.round(angle) + 'deg)' : '';
+      if (element.style.transform !== transform) element.style.transform = transform;
       box.querySelector('.map-center').hidden = following;
       if (!fix) return;
       const first = map.getZoom() < 10;
@@ -61,18 +63,26 @@
         const point = map.project(center, zoom).add([Math.sin(radians) * ahead, -Math.cos(radians) * ahead]);
         center = map.unproject(point, zoom);
       }
-      map.setView(center, zoom, { animate: false });
+      const target = L.latLng(center);
+      const next = [target.lat.toFixed(5), target.lng.toFixed(5), zoom, size,
+        box.clientWidth, box.clientHeight].join();
+      if (next === shown) return;
+      shown = next;
+      map.setView(target, zoom, { animate: false });
     }
 
     function release() {
       if (!following) return;
       following = false;
+      shown = '';
       apply();
     }
 
     // Przy obróconej mapie przeciąganie szłoby w złą stronę, więc najpierw
     // wracamy do północy; kolejny gest przesuwa już normalnie
     element.addEventListener('pointerdown', (e) => {
+      // Pierwszy palec zaczyna gest od nowa, nawet gdy poprzedni nie został zamknięty
+      if (e.isPrimary) pointers.clear();
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
       if (pointers.size > 1) manualUntil = Date.now() + MANUAL_ZOOM_MS;
     });
@@ -99,12 +109,12 @@
       // position: ostatni odczyt GPS albo null
       show(position) {
         fix = position;
-        map.invalidateSize({ pan: false });
         apply();
       },
       follow() {
         following = true;
         manualUntil = 0;
+        shown = '';
         apply();
       },
     };

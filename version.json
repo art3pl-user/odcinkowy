@@ -1,8 +1,10 @@
 {
-  "version": "2.7.1",
+  "version": "2.8.0",
   "date": "2026-11-29",
   "notes": [
-    "Lepsze dopasowanie do różnych ekranów w pionie i poziomie",
-    "Nowe ustawienie: margines od krawędzi (Konfiguracja → Mapa i ekran)"
+    "Mniejsze zużycie baterii i mniej ciepła: oszczędniejsze rysowanie mapy, kamery i ekranu",
+    "Nowe ustawienia: tryb oszczędny i wygaszanie ekranu na długim postoju",
+    "Gdy zabraknie miejsca, nagrywanie usuwa najstarsze niezapisane klipy i działa dalej",
+    "Poprawki nawigacji, bazy odcinków offline i zapisu pomiaru"
   ]
 }

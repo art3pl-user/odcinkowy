@@ -264,5 +264,5 @@
   window.addEventListener('hashchange', close);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && el('sheet').hidden) close();
-  });
+  }, true);                      // przed zamknięciem listy wyboru, która leży wyżej
 })(this);

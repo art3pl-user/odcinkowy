@@ -3,10 +3,14 @@
   'use strict';
 
   const STALE_MS = 5000;      // po tylu ms bez odczytu prędkość znika z ekranu
-  const AUTOSAVE_MS = 5000;   // co ile zapisywać trwający pomiar
+  const AUTOSAVE_MS = 5000;   // co ile zapisywać trwający pomiar (długą trasę rzadziej)
+  const MAX_AUTOSAVE_MS = 30000;
+  const IDLE_MS = 5 * 60000;  // po tylu minutach postoju ekran może zgasnąć
 
   const GAUGE_MAX = 180;      // km/h
   const GAUGE_ARC = 414.7;    // długość łuku 270° o promieniu 88
+  const SECTIONS_RADIUS_M = 25000;   // tylko takie odcinki rysujemy na mapie
+  const SECTIONS_STEP_M = 5000;      // po takiej drodze wybieramy je od nowa
 
   const { el } = UI;
   const tracker = Tracker.createTracker();
@@ -19,6 +23,7 @@
   let receivedAt = 0;      // kiedy przyszedł ostatni dobry odczyt (zegar telefonu)
   let startedAt = null;    // do płynnego licznika czasu
   let wakeLock = null;
+  let movedAt = Date.now();    // ostatni ruch lub dotknięcie ekranu
   let trip = null;         // nagrywana trasa
   let savedAt = 0;
   let correction = Storage_.loadCorrection();
@@ -34,11 +39,15 @@
     for (const box of Dashboard.all(m)) apply(box.querySelector(selector));
   }
 
-  const write = (m, selector, text) => each(m, selector, (element) => { element.textContent = text; });
+  // Zapis tylko przy zmianie — bez niej przeglądarka nie przelicza ekranu
+  const put = (element, text) => {
+    if (element.textContent !== String(text)) element.textContent = text;
+  };
+  const write = (m, selector, text) => each(m, selector, (element) => put(element, text));
 
   function showStatus() {
     each('speed', '.status', (element) => {
-      element.textContent = status.text;
+      put(element, status.text);
       element.classList.toggle('error', status.error);
     });
   }
@@ -55,12 +64,22 @@
     write('speed', '.speed-value', UI.speed(speed));
     if (!fresh) SpeedLimit.clear();
     SpeedLimit.check(speed);
+    if (receivedAt && !fresh) {
+      setStatus('Brak sygnału GPS', true);
+      Alerts.hideSections();
+      zone = { ...zone, upcoming: null };
+    }
+    // Sygnały działają zawsze, ale niewidocznego ekranu nie odrysowujemy
+    if (document.visibilityState !== 'visible' || el('view-measure').hidden) return;
     showLimit();
     showAssistant(fresh);
     // Łuk zegara: pełny przy GAUGE_MAX km/h
     const part = Math.min(1, (speed || 0) / GAUGE_MAX);
     each('speed', '.gauge-value', (arc) => {
-      arc.style.strokeDasharray = (part * GAUGE_ARC).toFixed(1) + ' 1000';
+      const dash = (part * GAUGE_ARC).toFixed(1) + ' 1000';
+      if (arc.dataset.dash === dash) return;
+      arc.dataset.dash = dash;
+      arc.style.strokeDasharray = dash;
       arc.style.opacity = part > 0 ? 1 : 0;
     });
 
@@ -74,12 +93,6 @@
       seconds = (Date.now() - startedAt) / 1000;
     }
     write('average', '.time', UI.duration(seconds));
-
-    if (receivedAt && !fresh) {
-      setStatus('Brak sygnału GPS', true);
-      Alerts.hideSections();
-      zone = { ...zone, upcoming: null };
-    }
   }
 
   // Znak ograniczenia: w module ograniczenia i w rogu prędkości; czerwone cyfry po przekroczeniu
@@ -87,7 +100,7 @@
     const { enabled, limit, over } = SpeedLimit.current();
     const paint = (sign, visible) => {
       sign.hidden = !visible;
-      sign.textContent = limit ?? '?';
+      put(sign, limit ?? '?');
       sign.classList.toggle('unknown', limit === null);
       sign.classList.toggle('over', over);
       sign.setAttribute('aria-label', 'Ograniczenie prędkości ' + (limit === null ? 'nieznane' : limit + ' km/h'));
@@ -136,9 +149,9 @@
       view.label = upcoming.section.limit ? 'Limit na odcinku' : upcoming.section.name;
     }
     for (const box of boxes) {
-      box.dataset.state = view.state;
+      if (box.dataset.state !== view.state) box.dataset.state = view.state;
       for (const key of ['title', 'value', 'label', 'details']) {
-        box.querySelector('.assistant-' + key).textContent = view[key];
+        put(box.querySelector('.assistant-' + key), view[key]);
       }
     }
   }
@@ -188,17 +201,39 @@
   function updateMap() {
     const box = Dashboard.current('map');
     if (!box) return;
-    const { live, line, marker } = maps.get(box) || createMap(box);
-    line.setLatLngs(routeOnMap);
+    const state = maps.get(box) || createMap(box);
+    const { live, line, marker } = state;
+    // Ślad i znacznik zmieniamy tylko, gdy jest co zmieniać
+    if (state.route !== routeOnMap || state.points !== routeOnMap.length) {
+      state.route = routeOnMap;
+      state.points = routeOnMap.length;
+      line.setLatLngs(routeOnMap);
+    }
     const fix = tracker.lastFix();
-    if (fix) marker.setLatLng([fix.lat, fix.lon]).addTo(live.map);
+    if (fix) {
+      const place = fix.lat + ',' + fix.lon;
+      if (state.place !== place) {
+        state.place = place;
+        marker.setLatLng([fix.lat, fix.lon]).addTo(live.map);
+      }
+      if (!state.drawnAt || Sections.distance(state.drawnAt, fix) > SECTIONS_STEP_M) drawSections(state);
+    }
     live.show(fix);
   }
 
   // Punkty odcinków: pomarańczowy — początek, fioletowy — koniec
-  function drawSections({ sectionLayer }) {
+  // Setki punktów z całego kraju przeliczane przy każdym ruchu mapy grzeją telefon,
+  // więc w czasie jazdy rysujemy tylko te z okolicy
+  function drawSections(state) {
+    const { sectionLayer } = state;
+    const here = tracker.lastFix();
+    state.drawnAt = here;
     sectionLayer.clearLayers();
-    for (const s of sections) {
+    const near = here
+      ? sections.filter((s) => Sections.distance(here, s.start) < SECTIONS_RADIUS_M ||
+        Sections.distance(here, s.end) < SECTIONS_RADIUS_M)
+      : sections;
+    for (const s of near) {
       for (const [point, color, label] of [[s.start, '#ef6c00', 'Początek'], [s.end, '#6a1b9a', 'Koniec']]) {
         const text = document.createElement('span');
         text.textContent = label + ': ' + s.name + (s.limit ? ' (' + s.limit + ' km/h)' : '');
@@ -291,7 +326,13 @@
         await Storage_.deleteTrip(done.id);
         UI.toast('Za mało danych GPS — pomiaru nie zapisano');
       } else {
-        await Storage_.saveTrip(done);
+        try {
+          await Storage_.saveTrip(done);
+        } catch (err) {
+          // Pomiar jest ważniejszy niż najstarsze nagranie w pętli
+          if (!await Recorder.freeSpace()) throw err;
+          await Storage_.saveTrip(done);
+        }
         UI.toast('Zapisano w Historii');
       }
     } catch (err) {
@@ -355,10 +396,19 @@
     }
     const accepted = tracker.update(fix);
     if (accepted) {
+      if ((tracker.speedKmh() || 0) >= 3) {
+        movedAt = Date.now();
+        keepScreenOn();
+      }
       receivedAt = Date.now();
       Theme.setPosition(fix.lat, fix.lon);
       SpeedLimit.update(fix, course, tracker.speedKmh());
-      Navigation.update(fix);
+      // Błąd w nawigacji nie może przerwać zapisu pomiaru
+      try {
+        Navigation.update(fix);
+      } catch (err) {
+        console.error(err);
+      }
       // Kierunek z GPS jest dokładniejszy niż liczony z przemieszczenia, gdy jedziemy
       const heading = c.speed > 1.5 && Number.isFinite(c.heading) ? c.heading : course;
       LiveMap.update({
@@ -367,7 +417,8 @@
       setStatus('GPS: dokładność ±' + Math.round(c.accuracy) + ' m');
       if (trip) {
         recordPoint();
-        if (Date.now() - savedAt >= AUTOSAVE_MS) autosave();
+        const every = Math.min(MAX_AUTOSAVE_MS, AUTOSAVE_MS + trip.points.length * 5);
+        if (Date.now() - savedAt >= every) autosave();
       }
       updateMap();
     } else {
@@ -403,15 +454,32 @@
     });
   }
 
+  // Po włączeniu opcji ekran może zgasnąć na długim postoju, gdy nic się nie dzieje
+  function idle() {
+    return Storage_.settings().sleepIdle && !trip && !Recorder.showing() && !Navigation.active() &&
+      Date.now() - movedAt > IDLE_MS;
+  }
+
   // Blokada wygaszania ekranu — po wygaszeniu przeglądarka wstrzymuje GPS
   async function keepScreenOn() {
-    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || idle()) return;
     if (wakeLock && !wakeLock.released) return;
     try {
       wakeLock = await navigator.wakeLock.request('screen');
     } catch (e) {
       // np. tryb oszczędzania baterii — aplikacja działa dalej
     }
+  }
+
+  function checkIdle() {
+    if (idle() && wakeLock && !wakeLock.released) wakeLock.release().catch(() => {});
+  }
+
+  // W tle GPS pracuje tylko wtedy, gdy coś go potrzebuje
+  function pauseGps() {
+    if (trip || Navigation.active() || Storage_.settings().auto || watchId === null) return;
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
   }
 
   // ---------- Zdarzenia ----------
@@ -440,11 +508,17 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      movedAt = Date.now();
       keepScreenOn();
       watchGps();
     } else {
       autosave();
+      pauseGps();
     }
+  });
+  document.addEventListener('pointerdown', () => {
+    movedAt = Date.now();
+    if (ready) keepScreenOn();
   });
   window.addEventListener('pagehide', autosave);
 
@@ -462,6 +536,7 @@
       keepScreenOn();
       render();
       setInterval(render, 500);
+      setInterval(checkIdle, 30000);
     },
     correction: () => correction,
     setCorrection(value) {

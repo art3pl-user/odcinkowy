@@ -10,6 +10,7 @@
   const MAX_ACCURACY_M = 25;      // tak dokładny musi być GPS przy dodawaniu punktu
   const MIN_SPEED_KMH = 15;       // wolniej nie da się wiarygodnie ustalić kierunku
 
+  const byFile = new Map();      // ostatnia dobra zawartość każdego pliku
   let shared = [];
   let updated = '';
   let loadError = false;
@@ -36,17 +37,17 @@
       return response.json();
     }));
     loadError = results.some((r) => r.status === 'rejected');
-    const loaded = [];
-    results.forEach((result) => {
+    results.forEach((result, i) => {
       if (result.status !== 'fulfilled') {
         console.warn(result.reason);
         return;
       }
       const data = result.value;
+      if (!Array.isArray(data.sections)) return;
       if (data.updated) updated = String(data.updated);
-      if (Array.isArray(data.sections)) loaded.push(...data.sections.map(Sections.normalize).filter(Boolean));
+      byFile.set(FILES[i], data.sections.map(Sections.normalize).filter(Boolean));
     });
-    if (loaded.length) shared = loaded;
+    shared = FILES.flatMap((file) => byFile.get(file) || []);
     changed();
   }
 

@@ -2,11 +2,13 @@
 (function (root) {
   'use strict';
 
-  const FPS = 24;
-  const BITRATE = 2500000;       // ok. 19 MB na minutę
-  const CHUNK_MS = 1000;         // co tyle obraz trafia do pamięci telefonu
-  const WIDTH = 1280;            // nagranie jest zawsze poziome, 16:9
-  const HEIGHT = 720;
+  // Obraz nagrania jest zawsze poziomy, 16:9
+  const MODES = {
+    normal: { width: 1280, height: 720, fps: 24, previewFps: 12, bitrate: 2500000 },   // ok. 19 MB/min
+    saving: { width: 960, height: 540, fps: 15, previewFps: 5, bitrate: 1400000 },     // ok. 11 MB/min
+  };
+  const CHUNK_MS = 2000;         // co tyle obraz trafia do pamięci telefonu
+  const DATA_MS = 500;           // tak często odświeżamy napisy na obrazie
   const NEAR_START_S = 30;       // "Zapisz" tuż po zmianie klipu zachowuje też poprzedni
   const AFTER_IMPACT_S = 30;     // tyle nagrania po uderzeniu zachowujemy co najmniej
   const IMPACT_LABEL_MS = 5000;  // napis o uderzeniu na obrazie
@@ -16,9 +18,6 @@
   const canvas = el('camera-canvas');
   const context = canvas.getContext('2d');
   const video = el('camera-video');
-  // Podgląd rysujemy raz i kopiujemy do okien na wszystkich ekranach
-  const preview = Object.assign(document.createElement('canvas'), { width: 640, height: 360 });
-  const previewContext = preview.getContext('2d');
   const portrait = window.matchMedia('(orientation: portrait)');
   let stream = null;
   let output = null;             // strumień z płótna
@@ -33,8 +32,14 @@
   let showing = false;           // czy okna kamery mają obraz
   let full = false;              // podgląd na pełnym ekranie
   let stateText = '● REC';
+  let mode = MODES.normal;       // ustawienia trwającego nagrywania
+  let overlay = null;            // napisy na obrazie i chwila ich odczytu
+  let overlayAt = 0;
+  let previewAt = 0;
+  let freeing = null;            // trwające zwalnianie miejsca
 
   const settings = () => Storage_.settings();
+  const wantedMode = () => (settings().saving ? MODES.saving : MODES.normal);
   // Z zapasem 2 s, bo klip bywa o ułamek sekundy dłuższy lub krótszy od ustawionego
   const loopMs = () => settings().loopClips * (settings().clipMinutes * 60000 - 2000);
 
@@ -42,7 +47,10 @@
 
   function message(text) {
     stateText = text;
-    for (const box of boxes()) box.querySelector('.camera-state').textContent = text;
+    for (const box of boxes()) {
+      const state = box.querySelector('.camera-state');
+      if (state.textContent !== text) state.textContent = text;
+    }
   }
 
   // ---------- Obraz z pomiarami ----------
@@ -83,13 +91,29 @@
     }
   }
 
-  // Nagranie zawsze ma komplet pomiarów. W pionie prędkość i średnia są duże
-  // na ekranie, więc podgląd ich nie powtarza.
+  // Podgląd odświeżamy rzadziej niż nagranie i tylko wtedy, gdy go widać
+  function drawPreview(now) {
+    if (now - previewAt < 1000 / mode.previewFps - 5) return;
+    const box = Dashboard.current('camera');
+    if (!box) return;
+    previewAt = now;
+    const target = box.querySelector('.camera-preview');
+    const context2d = target.getContext('2d');
+    // W pionie prędkość i średnia są duże na ekranie, więc podgląd ich nie powtarza;
+    // w poziomie wystarczy pomniejszyć gotową klatkę nagrania
+    if (portrait.matches) render(context2d, overlay, false);
+    else context2d.drawImage(canvas, 0, 0, target.width, target.height);
+  }
+
+  // Nagranie zawsze ma komplet pomiarów
   function draw() {
-    const data = Measure.overlay();
-    render(context, data, true);
-    render(previewContext, data, !portrait.matches);
-    for (const box of boxes()) box.querySelector('.camera-preview').getContext('2d').drawImage(preview, 0, 0);
+    const now = Date.now();
+    if (!overlay || now - overlayAt >= DATA_MS) {
+      overlay = Measure.overlay();
+      overlayAt = now;
+    }
+    render(context, overlay, true);
+    drawPreview(now);
   }
 
   // ---------- Klipy ----------
@@ -98,7 +122,7 @@
     const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || '';
     const media = new MediaRecorder(output, {
       ...(type && { mimeType: type }),
-      videoBitsPerSecond: BITRATE,
+      videoBitsPerSecond: mode.bitrate,
       // Bez częstych klatek kluczowych MP4 oddaje dane dopiero co kilka sekund
       videoKeyFrameIntervalDuration: CHUNK_MS,
     });
@@ -176,10 +200,29 @@
     message('● REC ' + UI.duration((Date.now() - current.clip.startedAt) / 1000));
   }
 
-  async function storageFailed(err) {
+  // Pełna pamięć: pętla oddaje najstarsze niezapisane nagranie i nagrywa dalej
+  async function freeSpace() {
+    const oldest = (await VideoStore.all())
+      .filter((c) => c.finished && !c.saved && c.id !== current?.clip.id)
+      .sort((a, b) => a.startedAt - b.startedAt)[0];
+    if (!oldest) return false;
+    await VideoStore.removeFromLoop(oldest.id);
+    return true;
+  }
+
+  function storageFailed(err) {
     console.error(err);
-    if (!current) return;
-    fail('Brak miejsca w pamięci — nagrywanie zatrzymane. Usuń stare nagrania.');
+    if (!current || freeing) return;
+    freeing = (async () => {
+      const freed = await freeSpace().catch(() => false);
+      if (!current) return;
+      // Przerwany klip zostaje zamknięty, a nagrywanie idzie dalej w nowym
+      if (freed) nextClip();
+      else fail('Brak miejsca w pamięci — nagrywanie zatrzymane. Usuń stare nagrania.');
+    })().catch((error) => {
+      console.error(error);
+      fail('Błąd nagrywania');
+    }).finally(() => { freeing = null; });
   }
 
   // ---------- Kamera ----------
@@ -216,8 +259,15 @@
     starting = true;
     const mine = ++generation;
     try {
+      mode = wantedMode();
+      // Kamera ma dawać tylko tyle klatek i pikseli, ile nagrywamy — mniej pracy i ciepła
       const camera = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: mode.width },
+          height: { ideal: mode.height },
+          frameRate: { ideal: mode.fps, max: 30 },
+        },
         audio: false,
       });
       if (mine !== generation) {
@@ -228,12 +278,13 @@
       video.srcObject = stream;
       await video.play();
       if (mine !== generation) return;
-      canvas.width = WIDTH;
-      canvas.height = HEIGHT;
+      canvas.width = mode.width;
+      canvas.height = mode.height;
+      overlay = null;
       if (video.videoWidth) draw();
-      output = canvas.captureStream(FPS);
+      output = canvas.captureStream(mode.fps);
       current = beginClip();
-      timer = setInterval(tick, 1000 / FPS);
+      timer = setInterval(tick, 1000 / mode.fps);
       stream.getVideoTracks()[0].addEventListener('ended', () => {
         if (mine === generation) fail('Kamera została wyłączona przez telefon');
       });
@@ -340,6 +391,15 @@
     },
     minimize: () => setFull(false),
     showing: () => showing,
+    // Megabajty na minutę nagrania w wybranym trybie
+    megabytesPerMinute: () => Math.ceil(wantedMode().bitrate * 60 / 8e6),
+    // Po zmianie trybu kamera startuje od nowa
+    restart() {
+      if (!current && !starting) return;
+      stop();
+      start();
+    },
     activeId: () => current?.clip.id ?? null,
+    freeSpace,
   };
 })(this);

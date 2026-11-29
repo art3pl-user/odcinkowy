@@ -15,6 +15,7 @@
   const AUTO_GAP_MS = 15000;       // odstęp między automatycznymi przeliczeniami
   const MAX_AUTO_GAP_MS = 2 * 60000;
   const BACK_FIXES = 5;            // tyle odczytów na trasie przywraca krótki odstęp
+  const ROUTE_AGE_MS = 24 * 3600000; // starszej trasy nie przywracamy
 
   const overlay = el('search-overlay');
   const view = el('view-measure');
@@ -29,9 +30,9 @@
   let arrived = false;
   let confirmClose = false;        // czy "✕" czeka na drugie dotknięcie
   let closeTimer = null;
-  let routing = false;
-  let version = 0;                 // numer trasy; spóźnione odpowiedzi pomijamy
-  let announcer = Nav.createAnnouncer();
+  let routing = null;              // trwające zapytanie o trasę
+  const warnedSections = new Set();
+  let announcer = Nav.createAnnouncer(warnedSections);
   let autoAt = 0;                  // kiedy wolno przeliczyć automatycznie
   let autoGap = AUTO_GAP_MS;
   let onCount = 0;
@@ -65,9 +66,14 @@
     if (Storage_.settings().voice) Speech.say(text);
   }
 
+  function forget() {
+    try { localStorage.removeItem(KEY); } catch (e) { /* pamięć niedostępna */ }
+  }
+
   function setTrip(next) {
-    version++;
-    announcer = Nav.createAnnouncer();
+    // Nowy cel zaczyna zapowiedzi od zera, przeliczenie tej samej trasy już nie
+    if (!next || !trip || !Nav.samePlace(trip.destination, next.destination)) warnedSections.clear();
+    announcer = Nav.createAnnouncer(warnedSections);
     offAnnounced = false;
     onCount = 0;
     trip = next;
@@ -77,10 +83,8 @@
     offCount = 0;
     arrived = false;
     confirmClose = false;
-    if (trip) Storage_.write(KEY, trip);
-    else {
-      try { localStorage.removeItem(KEY); } catch (e) { /* pamięć niedostępna */ }
-    }
+    if (trip) Storage_.write(KEY, { ...trip, savedAt: trip.savedAt || (trip.savedAt = Date.now()) });
+    else forget();
     const fix = Measure.position();
     if (trip && fix) place = Nav.progress(trip, along, fix, 0);
     changed();
@@ -101,43 +105,59 @@
     return response.json();
   }
 
-  // auto: przeliczenie po zjechaniu z trasy, bez komunikatów o błędach na ekranie
+  // Porzuca trwające zapytanie o trasę
+  function cancelRouting() {
+    routing?.abort();
+    routing = null;
+    el('nav-recalculate').disabled = false;
+    message('');
+  }
+
+  // auto: przeliczenie po zjechaniu z trasy, bez komunikatów o błędach na ekranie.
+  // Wybór użytkownika zawsze zastępuje trwające zapytanie.
   async function plan(destination, auto = false) {
-    if (routing) return;
+    if (routing && auto) return;
     const fix = Measure.position();
     if (!fix) {
       message('Brak sygnału GPS — nie wiadomo, skąd wyznaczyć trasę.');
       if (!auto) UI.toast('Brak sygnału GPS');
       return;
     }
-    routing = true;
-    const started = version;
+    cancelRouting();
+    const request = new AbortController();
+    routing = request;
+    const timeout = setTimeout(() => request.abort(), TIMEOUT_MS);
     message('Wyznaczam trasę…');
     el('nav-recalculate').disabled = true;
     showGuidance();
     try {
       await new Promise((r) => setTimeout(r, Math.max(0, requestedAt + REQUEST_GAP_MS - Date.now())));
+      if (routing !== request) return;
       requestedAt = Date.now();
       const course = fix.speedKmh >= COURSE_KMH ? fix.course : null;
-      const next = Nav.route(await getJson(Nav.routeUrl(fix, destination, course)), destination);
-      // W międzyczasie nawigację zakończono albo zmieniono
-      if (version !== started) return;
+      const next = Nav.route(await getJson(Nav.routeUrl(fix, destination, course), request.signal), destination);
+      if (routing !== request) return;
       if (!next) {
-        message('Nie znaleziono trasy do tego miejsca.');
-        if (!auto) UI.toast('Nie znaleziono trasy do tego miejsca');
+        const text = 'Nie znaleziono trasy do tego miejsca (albo już tam jesteś).';
+        message(text);
+        if (!auto) UI.toast(text);
         return;
       }
       message('');
       setTrip(next);
       if (!auto) Places.visited(destination);
     } catch (err) {
+      if (routing !== request) return;
       console.error(err);
       message('Nie udało się wyznaczyć trasy. Sprawdź internet i spróbuj ponownie.');
       if (!auto) UI.toast('Nie udało się wyznaczyć trasy');
     } finally {
-      routing = false;
-      el('nav-recalculate').disabled = false;
-      showGuidance();
+      clearTimeout(timeout);
+      if (routing === request) {
+        routing = null;
+        el('nav-recalculate').disabled = false;
+        showGuidance();
+      }
     }
   }
 
@@ -364,7 +384,7 @@
       button.textContent = voice ? '🔊' : '🔇';
       button.setAttribute('aria-pressed', String(voice));
     }
-    for (const button of view.querySelectorAll('.nav-recalculate')) button.hidden = !state?.off || routing;
+    for (const button of view.querySelectorAll('.nav-recalculate')) button.hidden = !state?.off || Boolean(routing);
     for (const button of view.querySelectorAll('.nav-close')) button.textContent = confirmClose ? 'Zakończ?' : '✕';
   }
 
@@ -398,6 +418,7 @@
 
   // Zakończenie przez użytkownika ucisza też trwający komunikat
   function end() {
+    cancelRouting();
     Speech.stop();
     setTrip(null);
   }
@@ -482,7 +503,10 @@
         changed();
       });
       const saved = Storage_.read(KEY, null);
-      if (saved?.points?.length > 1 && saved.maneuvers?.length && saved.destination) setTrip(saved);
+      const usable = saved?.points?.length > 1 && saved.maneuvers?.length && saved.destination &&
+        saved.distanceM > 0 && Date.now() - (saved.savedAt || 0) < ROUTE_AGE_MS;
+      if (usable) setTrip(saved);
+      else forget();
     },
     // fix: dobry odczyt GPS
     update(fix) {
@@ -491,8 +515,11 @@
       offCount = place.off > Math.max(Nav.LOST_M, fix.accuracy) ? offCount + 1 : 0;
       arrived = offCount === 0 && place.remainingM <= ARRIVE_M;
       showGuidance();
+      if (!el('view-navigation').hidden) showSummary();
       const speedKmh = Measure.position()?.speedKmh || 0;
       if (arrived) {
+        // Po dojechaniu trasa nie wraca przy następnym uruchomieniu
+        forget();
         speak('Cel osiągnięty.');
       } else if (offCount >= OFF_FIXES) {
         onCount = 0;
@@ -512,6 +539,7 @@
       drawPreview();
     },
     draw,
+    active: () => Boolean(trip) && !arrived,
     // Odległość do najbliższego manewru albo null, gdy nie prowadzimy
     toTurn: () => (trip && place && !arrived && offCount < OFF_FIXES ? place.toNextM : null),
     onChange: (listener) => listeners.push(listener),

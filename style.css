@@ -920,6 +920,10 @@ body.autohide[data-view="measure"] header {
 }
 body.autohide.bar-shown[data-view="measure"] header { transform: none; visibility: visible; }
 
+/* Tryb oszczędny: nocny filtr mapy i migające ramki obciążają układ graficzny */
+:root[data-theme="night"] body.saving .leaflet-tile-pane { filter: brightness(0.55); }
+body.saving.flash::after { animation: none; }
+
 /* ---------- Edytor układu ---------- */
 
 #editor {

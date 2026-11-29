@@ -8,7 +8,7 @@
   const SETTINGS_KEY = 'odcinkowy.settings';
   const DEFAULTS = {
     auto: false, sound: true, approachM: 800,
-    edge: 6, mapRotate: true, mapAutoZoom: true, autoHide: true, voice: true, reroute: true, limits: false, limitTolerance: 10, recording: false, clipMinutes: 5, loopClips: 5, impactG: 2.5, hiddenMaps: [], theme: 'auto',
+    saving: false, sleepIdle: false, edge: 6, mapRotate: true, mapAutoZoom: true, autoHide: true, voice: true, reroute: true, limits: false, limitTolerance: 10, recording: false, clipMinutes: 5, loopClips: 5, impactG: 2.5, hiddenMaps: [], theme: 'auto',
   };
 
   let dbPromise = null;
@@ -18,7 +18,16 @@
       dbPromise = new Promise((resolve, reject) => {
         const request = indexedDB.open(DB_NAME, 1);
         request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+          const db = request.result;
+          // Przeglądarka potrafi zerwać połączenie — przy następnej operacji łączymy od nowa
+          db.onclose = () => { dbPromise = null; };
+          db.onversionchange = () => {
+            db.close();
+            dbPromise = null;
+          };
+          resolve(db);
+        };
         request.onerror = () => reject(request.error);
       }).catch((err) => {
         dbPromise = null;

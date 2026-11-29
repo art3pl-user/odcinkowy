@@ -103,9 +103,9 @@
   // ---------- Konfiguracja ----------
 
   function renderSettings() {
-    // Minuta nagrania to najwyżej ok. 19 MB; do pętli dochodzi trwający klip
+    // Do pętli dochodzi trwający klip
     const { clipMinutes, loopClips } = Storage_.settings();
-    const gigabytes = (loopClips + 1) * clipMinutes * 19 / 1000;
+    const gigabytes = (loopClips + 1) * clipMinutes * Recorder.megabytesPerMinute() / 1000;
     el('loop-size').textContent = 'Pętla zajmie maksymalnie około ' +
       gigabytes.toFixed(1).replace('.', ',') + ' GB pamięci telefonu.';
     el('limits-state').textContent = SpeedLimit.describe();
@@ -129,12 +129,19 @@
   el('correction-minus').addEventListener('click', () => changeCorrection(Measure.correction() - 1));
   el('correction-plus').addEventListener('click', () => changeCorrection(Measure.correction() + 1));
   el('correction-reset').addEventListener('click', () => changeCorrection(0));
-  for (const name of ['auto', 'sound', 'mapRotate', 'mapAutoZoom', 'autoHide']) {
+  const applySaving = () => document.body.classList.toggle('saving', Boolean(Storage_.settings().saving));
+  applySaving();
+  for (const name of ['auto', 'sound', 'mapRotate', 'mapAutoZoom', 'autoHide', 'saving', 'sleepIdle']) {
     const box = el('setting-' + name);
     box.checked = Boolean(Storage_.settings()[name]);
     box.addEventListener('change', () => {
       Storage_.setSetting(name, box.checked);
       if (name === 'autoHide') setAutoHide();
+      if (name === 'saving') {
+        applySaving();
+        Recorder.restart();
+        renderSettings();
+      }
     });
   }
   const limits = el('setting-limits');
