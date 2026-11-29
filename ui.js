@@ -35,8 +35,8 @@
     },
 
     // Mapa OpenStreetMap w podanym elemencie
-    createMap(container) {
-      const map = L.map(container, { zoomControl: true }).setView([52.07, 19.48], 6);
+    createMap(container, options) {
+      const map = L.map(container, { zoomControl: true, ...options }).setView([52.07, 19.48], 6);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',

@@ -169,19 +169,15 @@
   }
 
   function createMap(box) {
-    const map = UI.createMap(box.querySelector('.map'));
+    const live = LiveMap.create(box);
+    const { map } = live;
     const state = {
-      map,
+      live,
+      sectionLayer: L.layerGroup().addTo(map),
       navLayer: L.layerGroup().addTo(map),       // trasa nawigacji pod zapisem przejazdu
       line: L.polyline(routeOnMap, { color: '#1565c0', weight: 5 }).addTo(map),
-      sectionLayer: L.layerGroup().addTo(map),
       marker: UI.dot('#1565c0'),
-      follow: true,
     };
-    map.on('dragstart', () => {
-      state.follow = false;
-      box.querySelector('.map-center').hidden = false;
-    });
     maps.set(box, state);
     drawSections(state);
     Navigation.draw(state.navLayer);
@@ -192,15 +188,11 @@
   function updateMap() {
     const box = Dashboard.current('map');
     if (!box) return;
-    const { map, line, marker, follow } = maps.get(box) || createMap(box);
-    map.invalidateSize();
+    const { live, line, marker } = maps.get(box) || createMap(box);
     line.setLatLngs(routeOnMap);
     const fix = tracker.lastFix();
-    if (!fix) return;
-    const position = [fix.lat, fix.lon];
-    const first = !map.hasLayer(marker);
-    marker.setLatLng(position).addTo(map);
-    if (follow) map.setView(position, first ? 16 : map.getZoom(), { animate: false });
+    if (fix) marker.setLatLng([fix.lat, fix.lon]).addTo(live.map);
+    live.show(fix);
   }
 
   // Punkty odcinków: pomarańczowy — początek, fioletowy — koniec
@@ -228,10 +220,8 @@
 
   // Znów śledzimy pozycję: na jednej mapie albo na wszystkich
   function followAgain(only) {
-    for (const [box, state] of maps) {
-      if (only && box !== only) continue;
-      state.follow = true;
-      box.querySelector('.map-center').hidden = true;
+    for (const [box, { live }] of maps) {
+      if (!only || box === only) live.follow();
     }
   }
 
@@ -369,6 +359,11 @@
       Theme.setPosition(fix.lat, fix.lon);
       SpeedLimit.update(fix, course, tracker.speedKmh());
       Navigation.update(fix);
+      // Kierunek z GPS jest dokładniejszy niż liczony z przemieszczenia, gdy jedziemy
+      const heading = c.speed > 1.5 && Number.isFinite(c.heading) ? c.heading : course;
+      LiveMap.update({
+        t: fix.t, speedKmh: tracker.speedKmh() || 0, course: heading, toTurnM: Navigation.toTurn(),
+      });
       setStatus('GPS: dokładność ±' + Math.round(c.accuracy) + ' m');
       if (trip) {
         recordPoint();

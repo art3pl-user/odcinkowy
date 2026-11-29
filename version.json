@@ -1,9 +1,9 @@
 {
-  "version": "2.6.0",
-  "date": "2026-11-28",
+  "version": "2.7.0",
+  "date": "2026-11-29",
   "notes": [
-    "Nowe moduły w edytorze układu: Ograniczenie prędkości, Wskazówka skrętu i Szukaj celu",
-    "Asystent odcinka: ile do końca i jak jechać, by średnia zmieściła się w limicie",
-    "Ulubione i ostatnie cele, także jako moduł na ekranie"
+    "Mapa obraca się w kierunku jazdy i sama dobiera przybliżenie",
+    "Ekran pomiaru zajmuje cały wyświetlacz",
+    "Belka menu pokazuje się po dotknięciu ekranu (można to wyłączyć w Konfiguracji)"
   ]
 }

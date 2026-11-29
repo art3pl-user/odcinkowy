@@ -183,7 +183,9 @@ main {
 
 /* ---------- Pomiar ---------- */
 
-#view-measure { display: flex; flex-direction: column; gap: 2px; padding-left: 0; padding-right: 0; }
+/* Ekran pomiaru zajmuje całą powierzchnię; omijamy tylko wycięcia i belki telefonu */
+#view-measure { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 0 var(--right) var(--bottom) var(--left); }
+body.autohide #view-measure { padding-top: var(--top); }
 
 /* Ekrany przewijane w bok; każdy zajmuje całą szerokość */
 #screens {
@@ -202,12 +204,11 @@ main {
   display: flex;
   min-width: 0;
   min-height: 0;
-  padding: 0 calc(14px + var(--right)) 0 calc(14px + var(--left));
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
 .screen > * { flex: 1; }
-.split { display: flex; gap: 8px; min-width: 0; min-height: 0; }
+.split { display: flex; gap: 2px; min-width: 0; min-height: 0; }
 .split.col { flex-direction: column; }
 .split > * { flex-basis: 0; min-width: 0; min-height: 0; }
 .tile { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -216,7 +217,10 @@ main {
 .camera-off { border: 1px dashed var(--line); border-radius: var(--radius); font-size: 0.85rem; }
 .camera-off a { color: var(--blue); }
 
-#dots { flex: none; display: flex; justify-content: center; }
+/* Kropki leżą na ekranie, żeby nie zabierać miejsca */
+#dots { position: absolute; z-index: 1100; top: var(--top); left: 50%; transform: translateX(-50%); display: flex; border-radius: 0 0 12px 12px; background: color-mix(in srgb, var(--surface) 75%, transparent); }
+body:not(.autohide) #dots { top: 0; }
+#view-measure:has(#dots:not([hidden])) .panel { padding-top: 20px; }
 #dots button { width: 36px; height: 22px; display: grid; place-items: center; border: 0; background: transparent; }
 #dots button::after { content: ""; width: 8px; height: 8px; border-radius: 8px; background: var(--muted); opacity: 0.45; }
 #dots button[aria-current]::after { width: 18px; background: var(--gold); opacity: 1; }
@@ -430,6 +434,12 @@ body.assistant-shown #alert.inside { display: none; }
   box-shadow: var(--shadow);
 }
 .map { position: absolute; inset: 0; background: var(--surface-2); }
+/* Na ekranie pomiaru gesty na mapie obsługuje mapa, a nie przewijanie ekranów */
+#screens .map { touch-action: none; }
+.map-zoom { position: absolute; z-index: 1000; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; }
+.map-zoom button { width: 40px; height: 40px; font-size: 1.4rem; font-weight: 700; box-shadow: var(--shadow); }
+.map-attribution { position: absolute; z-index: 1000; right: 0; bottom: 0; padding: 1px 5px; border-radius: 6px 0 0 0; background: color-mix(in srgb, var(--surface) 80%, transparent); font-size: 0.65rem; color: var(--muted); }
+.map-attribution a { color: var(--blue); }
 :root[data-theme="night"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.75); }
 :root[data-theme="night"] .leaflet-bar a,
 :root[data-theme="night"] .leaflet-control-attribution,
@@ -850,6 +860,26 @@ body.flash::after {
   * { transition: none !important; }
 }
 
+/* ---------- Pełny ekran: płaskie pola i belka menu po dotknięciu ---------- */
+
+#screens .panel, #screens .map-box, #screens .camera, #screens .camera-off, #screens .toggle, #screens .map-show { border-radius: 8px; box-shadow: none; }
+#screens .map-box { border: 0; }
+#nav-bar { margin: 0; border-radius: 8px; }
+
+body.autohide[data-view="measure"] header {
+  position: fixed;
+  z-index: 1350;
+  top: 0;
+  right: 0;
+  left: 0;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow);
+  transform: translateY(-105%);
+  visibility: hidden;
+  transition: transform 0.25s ease, visibility 0.25s;
+}
+body.autohide.bar-shown[data-view="measure"] header { transform: none; visibility: visible; }
+
 /* ---------- Edytor układu ---------- */
 
 #editor {
@@ -903,13 +933,11 @@ body.flash::after {
   :root { --toggle: max(50px, 13vh); }
   header { height: calc(52px + var(--top)); }
   /* Menu i motyw leżą w jednym rzędzie z przyciskiem START/STOP */
-  body.docked[data-view="measure"] header { display: none; }
-  body.docked .tile .menu-button, body.docked .tile .theme-toggle { display: flex; }
+  body.docked:not(.autohide)[data-view="measure"] header { display: none; }
+  body.docked:not(.autohide) .tile .menu-button, body.docked:not(.autohide) .tile .theme-toggle { display: flex; }
   body.docked .tile .toggle { font-size: 1.1rem; letter-spacing: 0.18em; text-indent: 0.18em; }
-  #view-measure { padding-top: calc(8px + var(--top)); padding-bottom: calc(8px + var(--bottom)); }
-  body:not(.docked) #view-measure { padding-top: 0; }
-  .screen { padding-left: calc(8px + var(--left)); padding-right: calc(8px + var(--right)); }
-  #nav-bar { margin-left: calc(8px + var(--left)); margin-right: calc(8px + var(--right)); padding-top: 2px; padding-bottom: 2px; }
+  body.docked:not(.autohide) #view-measure { padding-top: var(--top); }
+  #nav-bar { padding-top: 2px; padding-bottom: 2px; }
   #nav-bar strong { font-size: 0.92rem; }
   .panel { padding: 6px 10px; }
   .current h1 { display: none; }

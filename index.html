@@ -151,6 +151,11 @@
   <template id="map-template">
     <div class="map-box">
       <div class="map"></div>
+      <div class="map-zoom">
+        <button type="button" data-zoom="1" aria-label="Przybliż">+</button>
+        <button type="button" data-zoom="-1" aria-label="Oddal">−</button>
+      </div>
+      <p class="map-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
       <button class="map-center" type="button" hidden>Wyśrodkuj</button>
       <button class="map-save" type="button" aria-label="Zapisz nagranie" hidden>Zapisz</button>
       <button class="map-hide" type="button" aria-label="Schowaj mapę">›</button>
@@ -354,6 +359,22 @@
       <h2>Układ ekranów</h2>
       <button id="layout-edit" class="action primary" type="button">Edytuj układ</button>
       <p class="hint">Rozmieszczenie i wielkość sekcji, podział ekranu, moduły i dodatkowe ekrany — osobno dla pionu i poziomu. Ekrany przewijasz palcem w lewo i prawo.</p>
+    </section>
+
+    <section class="group">
+      <h2>Mapa i ekran</h2>
+      <label class="item">
+        <span>Kierunek jazdy do góry<small>Mapa obraca się razem z autem</small></span>
+        <input id="setting-mapRotate" class="switch" type="checkbox" role="switch">
+      </label>
+      <label class="item">
+        <span>Automatyczne przybliżanie<small>Bliżej przy zakrętach, dalej na prostej</small></span>
+        <input id="setting-mapAutoZoom" class="switch" type="checkbox" role="switch">
+      </label>
+      <label class="item">
+        <span>Ukrywaj belkę menu<small>Na ekranie pomiaru pokazuje się po dotknięciu</small></span>
+        <input id="setting-autoHide" class="switch" type="checkbox" role="switch">
+      </label>
     </section>
 
     <section class="group">
@@ -563,6 +584,8 @@
   <script src="nav.js"></script>
   <script src="speech.js"></script>
   <script src="places.js"></script>
+  <script src="follow.js"></script>
+  <script src="livemap.js"></script>
   <script src="measure.js"></script>
   <script src="navigation.js"></script>
   <script src="videostore.js"></script>

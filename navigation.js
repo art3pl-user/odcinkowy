@@ -512,6 +512,8 @@
       drawPreview();
     },
     draw,
+    // Odległość do najbliższego manewru albo null, gdy nie prowadzimy
+    toTurn: () => (trip && place && !arrived && offCount < OFF_FIXES ? place.toNextM : null),
     onChange: (listener) => listeners.push(listener),
   };
 })(this);

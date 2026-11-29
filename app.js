@@ -59,6 +59,8 @@
     setMenu(false);
 
     Dashboard.show();
+    // Po wejściu na ekran pomiaru belka pokazuje się na chwilę
+    showHeader(view === 'measure');
     if (view === 'navigation') Navigation.show();
     if (view === 'history') History_.showList();
     if (view === 'replay') History_.showTrip(id);
@@ -66,6 +68,37 @@
     if (view === 'database') Database.render();
     if (view === 'settings') renderSettings();
   }
+
+  // ---------- Belka menu na ekranie pomiaru ----------
+
+  const BAR_MS = 5000;           // tyle belka zostaje po dotknięciu
+  const TAP_PX = 12;             // dalszy ruch palcem to przesuwanie, nie dotknięcie
+  const measureView = el('view-measure');
+  let barTimer = null;
+  let pressed = null;
+
+  function showHeader(visible) {
+    clearTimeout(barTimer);
+    document.body.classList.toggle('bar-shown', visible);
+    if (visible) barTimer = setTimeout(() => showHeader(false), BAR_MS);
+  }
+
+  function setAutoHide() {
+    document.body.classList.toggle('autohide', Boolean(Storage_.settings().autoHide));
+  }
+
+  measureView.addEventListener('pointerdown', (e) => {
+    pressed = [e.clientX, e.clientY];
+  });
+  measureView.addEventListener('click', (e) => {
+    // Przyciski, odnośniki i podgląd kamery mają własne działanie
+    if (e.target.closest('button, a, input, .camera')) return;
+    if (pressed && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > TAP_PX) return;
+    showHeader(!document.body.classList.contains('bar-shown'));
+  });
+  // Dotknięcie belki przedłuża jej wyświetlanie
+  document.querySelector('header').addEventListener('click', () => showHeader(true));
+  setAutoHide();
 
   // ---------- Konfiguracja ----------
 
@@ -96,10 +129,13 @@
   el('correction-minus').addEventListener('click', () => changeCorrection(Measure.correction() - 1));
   el('correction-plus').addEventListener('click', () => changeCorrection(Measure.correction() + 1));
   el('correction-reset').addEventListener('click', () => changeCorrection(0));
-  for (const name of ['auto', 'sound']) {
+  for (const name of ['auto', 'sound', 'mapRotate', 'mapAutoZoom', 'autoHide']) {
     const box = el('setting-' + name);
     box.checked = Boolean(Storage_.settings()[name]);
-    box.addEventListener('change', () => Storage_.setSetting(name, box.checked));
+    box.addEventListener('change', () => {
+      Storage_.setSetting(name, box.checked);
+      if (name === 'autoHide') setAutoHide();
+    });
   }
   const limits = el('setting-limits');
   limits.checked = Boolean(Storage_.settings().limits);
@@ -180,6 +216,7 @@
       Navigation.init();
       route();
       Recorder.init();
+      showHeader(true);
       Motion.update(false);
       if (Motion.needsTap()) UI.toast('Dotknij ekranu, aby włączyć wykrywanie uderzeń');
     });
