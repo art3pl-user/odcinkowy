@@ -25,8 +25,27 @@
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const clampRatio = (r) => Math.min(MAX_RATIO, Math.max(MIN_RATIO, Number(r) || 0.5));
 
-  // right: dawne ustawienie prawej strony w poziomie (map, camera, split)
-  function defaults(right) {
+  // Układ dla nowej instalacji
+  function defaults() {
+    const row = (share, a, b) => split('row', share, a, b);
+    const col = (share, a, b) => split('col', share, a, b);
+    // Po lewej w poziomie: prędkość nad średnimi
+    const side = (right) => row(0.3, col(0.5, leaf('speed'), leaf('average')), leaf(right));
+    return {
+      portrait: [
+        col(0.2, row(0.5, leaf('speed'), leaf('average')), col(0.5, leaf('camera'), leaf('map'))),
+        col(0.85, leaf('map'), row(0.5, leaf('limit'), leaf('turn'))),
+        // Pod mapą asystent, a pod nim cztery moduły po 25% szerokości
+        col(0.75, leaf('map'), col(0.5, leaf('assistant'),
+          row(0.5, row(0.5, leaf('limit'), leaf('turn')), row(0.5, leaf('average'), leaf('speed'))))),
+      ],
+      landscape: [side('map'), side('camera'), col(0.2, leaf('turn'), leaf('map'))],
+    };
+  }
+
+  // Dawny układ domyślny: zostaje na telefonach, które już używały aplikacji.
+  // right: jeszcze starsze ustawienie prawej strony w poziomie (map, camera, split)
+  function previous(right) {
     const readings = (share) => split('col', share, leaf('speed'), leaf('average'));
     const side = right === 'map' || right === 'camera' ? leaf(right)
       : split('col', 0.5, leaf('map'), leaf('camera'));
@@ -157,8 +176,8 @@
     return split(node.dir === 'row' ? 'row' : 'col', clampRatio(node.ratio), a, b);
   }
 
-  function sanitize(saved, right) {
-    const result = defaults(right);
+  function sanitize(saved) {
+    const result = defaults();
     for (const key of Object.keys(result)) {
       if (!Array.isArray(saved?.[key])) continue;
       // Ekran, który miał tylko usunięte moduły (np. dawne przyciski), pomijamy
@@ -173,7 +192,7 @@
 
   const api = {
     MODULES, MAX_SCREENS, MIN_RATIO, MAX_RATIO,
-    defaults, sanitize, at, modules,
+    defaults, previous, sanitize, at, modules,
     addBeside, setModule, remove, setRatio, turn, flip, addScreen, removeScreen, moveScreen,
   };
 

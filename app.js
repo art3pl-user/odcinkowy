@@ -29,7 +29,7 @@
   });
   backdrop.addEventListener('click', () => setMenu(false));
   menu.addEventListener('click', (e) => {
-    if (e.target.closest('a')) setMenu(false);
+    if (e.target.closest('a, [data-action="black"]')) setMenu(false);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') setMenu(false);
@@ -100,7 +100,8 @@
     showHeader(!document.body.classList.contains('bar-shown'));
   });
   // Dotknięcie belki przedłuża jej wyświetlanie
-  document.querySelector('header').addEventListener('click', () => showHeader(true));
+  document.querySelector('header').addEventListener('click',
+    (e) => showHeader(!e.target.closest('[data-action="black"]')));
   setAutoHide();
 
   // ---------- Zakładki Konfiguracji ----------

@@ -11,7 +11,11 @@
   const dots = el('dots');
   const landscape = window.matchMedia('(orientation: landscape)');
   const instances = new Map();   // 'ekran:moduł' → element; mapa przeżywa przebudowę układu
-  let layout = Layout.sanitize(Storage_.read(KEY, null), Storage_.settings().rightSide);
+  // Pierwsze uruchomienie zapisuje układ, więc późniejsze zmiany domyślnych go nie ruszą
+  const stored = Storage_.read(KEY, null);
+  let layout = Layout.sanitize(stored ||
+    (Storage_.existingInstall() ? Layout.previous(Storage_.settings().rightSide) : null));
+  if (!stored) Storage_.write(KEY, layout);
   let pages = { portrait: 0, landscape: 0, ...Storage_.read(PAGES_KEY, {}) };
   let width = 0;                 // szerokość, dla której ustawiono przewinięcie
   const listeners = [];
@@ -80,8 +84,9 @@
 
   function build(tree, index) {
     if (tree.m) return tile(tree.m, index);
-    // Wyłączona kamera oddaje miejsce sąsiadowi, jeśli ten ma co pokazać
-    for (const [own, other] of [[tree.a, tree.b], [tree.b, tree.a]]) {
+    // Wyłączona kamera oddaje miejsce sąsiadowi nad lub pod nią; obok innej sekcji
+    // zostaje z informacją, jak ją włączyć
+    for (const [own, other] of tree.dir === 'col' ? [[tree.a, tree.b], [tree.b, tree.a]] : []) {
       if (own.m === 'camera' && !Recorder.showing() && hasContent(other)) return build(other, index);
     }
     const box = node('div', 'split ' + tree.dir);
@@ -173,7 +178,8 @@
     all: (m) => Array.from(track.querySelectorAll('[data-instance="' + m + '"]')),
     // Egzemplarz na oglądanym ekranie albo null
     current(m) {
-      if (view.hidden) return null;
+      // Pod czarnym ekranem niczego nie widać, więc mapa i podgląd odpoczywają
+      if (view.hidden || document.body.classList.contains('black')) return null;
       return track.children[page()]?.querySelector('[data-instance="' + m + '"]') || null;
     },
     screens: (key) => layout[key],

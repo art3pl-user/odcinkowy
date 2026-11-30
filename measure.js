@@ -77,6 +77,18 @@
     }
     // Sygnały działają zawsze, ale niewidocznego ekranu nie odrysowujemy
     if (document.visibilityState !== 'visible' || el('view-measure').hidden) return;
+    if (Black.active()) {
+      const mean = averages();
+      Black.paint({
+        speed: UI.speed(speed),
+        trip: mean.trip,
+        section: mean.section,
+        sectionLabel: mean.sectionLabel,
+        over: SpeedLimit.current().over,
+        status: fresh ? '' : status.text,
+      });
+      return;
+    }
     showLimit();
     showAssistant(fresh);
     // Łuk zegara: pełny przy GAUGE_MAX km/h
@@ -555,6 +567,8 @@
       await finishTrip();
       if (wakeLock && !wakeLock.released) await wakeLock.release().catch(() => {});
     },
+    // Natychmiastowe odświeżenie po przełączeniu widoku
+    refresh: render,
     correction: () => correction,
     setCorrection(value) {
       correction = Route.clampCorrection(value);

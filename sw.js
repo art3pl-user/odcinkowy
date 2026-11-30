@@ -1,6 +1,6 @@
 // Działanie offline i aktualizacje. Każda wersja ma własny komplet plików,
 // więc aplikacja nigdy nie miesza starych i nowych.
-const VERSION = '3.0.0';
+const VERSION = '3.2.0';
 const CACHE = 'odcinkowy-' + VERSION;
 const FILES = [
   './',
@@ -30,6 +30,7 @@ const FILES = [
   'livemap.js',
   'drive.js',
   'measure.js',
+  'black.js',
   'navigation.js',
   'videostore.js',
   'recorder.js',

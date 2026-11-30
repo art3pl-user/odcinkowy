@@ -60,6 +60,7 @@
 
   function message(text) {
     stateText = text;
+    if (Black.active()) return;          // pod czarnym ekranem nic nie odrysowujemy
     for (const box of boxes()) {
       const state = box.querySelector('.camera-state');
       if (state.textContent !== text) state.textContent = text;

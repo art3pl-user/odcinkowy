@@ -6,6 +6,12 @@
   const STORE = 'trips';
   const CORRECTION_KEY = 'odcinkowy.correction';
   const SETTINGS_KEY = 'odcinkowy.settings';
+  // Motyw zapisuje się przy każdym uruchomieniu, więc jego brak oznacza nową instalację.
+  // Sprawdzamy to teraz, zanim cokolwiek zapisze aplikacja.
+  let existingInstall = false;
+  try {
+    existingInstall = ['odcinkowy.theme', SETTINGS_KEY].some((key) => localStorage.getItem(key) !== null);
+  } catch (e) { /* pamięć niedostępna */ }
   const DEFAULTS = {
     auto: false, sound: true, approachM: 800,
     saving: false, resolution: 540, fps: 15, overlay: true, stopMinutes: 3, sleepIdle: false, edge: 6, mapRotate: true, mapAutoZoom: true, autoHide: true, voice: true, reroute: true, limits: false, limitTolerance: 10, recording: false, clipMinutes: 5, loopClips: 5, impactG: 2.5, hiddenMaps: [], theme: 'auto',
@@ -101,6 +107,8 @@
   const LOOP_OPTIONS = [1, 5, 10, 15, 25];
 
   let settings = null;
+  api.existingInstall = () => existingInstall;
+
   api.settings = () => {
     if (!settings) {
       settings = { ...DEFAULTS, ...api.read(SETTINGS_KEY, {}) };

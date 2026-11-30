@@ -20,8 +20,13 @@ const paths = (node, path = '') => (!node ? [''] : node.m ? [path]
   : [path, ...paths(node.a, path + 'a'), ...paths(node.b, path + 'b')]);
 
 for (const right of ['map', 'camera', 'split']) {
-  for (const s of Object.values(L.defaults(right))) valid(s, 'domyślny ' + right);
+  for (const s of Object.values(L.previous(right))) valid(s, 'dawny domyślny ' + right);
 }
+for (const s of Object.values(L.defaults())) valid(s, 'domyślny');
+const names3 = (o) => L.defaults()[o].map((s) => L.modules(s).join());
+assert.deepStrictEqual(names3('portrait'),
+  ['speed,average,camera,map', 'map,limit,turn', 'map,assistant,limit,turn,average,speed']);
+assert.deepStrictEqual(names3('landscape'), ['speed,average,map', 'speed,average,camera', 'turn,map']);
 assert.deepStrictEqual(L.sanitize({ portrait: [{ m: 'zly' }], landscape: 'x' }), L.defaults());
 assert.deepStrictEqual(L.sanitize(null), L.defaults());
 

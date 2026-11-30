@@ -48,6 +48,9 @@
       <span></span><span></span><span></span>
     </button>
     <p id="title">Odcinkowy pomiar</p>
+    <button id="black-button" data-action="black" type="button" aria-label="Czarny ekran oszczędny" title="Czarny ekran oszczędny">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><rect class="fill" x="8" y="6" width="8" height="12" rx="1"/></svg>
+    </button>
     <button id="theme-toggle" class="theme-toggle" data-action="theme" type="button">
       <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
       <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg>
@@ -58,6 +61,7 @@
   <nav id="menu">
     <p class="brand">ODCINKOWY</p>
     <a href="#pomiar" data-tab="measure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.5a9.5 9.5 0 1 1 15 0M12 13l4-4.5"/><circle cx="12" cy="13" r="1.5"/></svg>Odcinkowy pomiar</a>
+    <button class="menu-black" data-action="black" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M9 7h6v10H9z"/></svg>Czarny ekran oszczędny</button>
     <a href="#nawigacja" data-tab="navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7 7-16Z"/></svg>Nawigacja</a>
     <a href="#historia" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Historia</a>
     <a href="#nagrania" data-tab="recordings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3"/></svg>Nagrania</a>
@@ -613,6 +617,18 @@
     </div>
   </div>
 
+  <div id="black" role="dialog" aria-label="Czarny ekran oszczędny" hidden>
+    <div id="black-inner">
+      <p class="black-main"><span id="black-speed">--</span><small>km/h</small></p>
+      <div class="black-means">
+        <p><span id="black-trip">--</span><small>Jazda · km/h</small></p>
+        <p><span id="black-section">--</span><small><span id="black-section-label">Odcinek</span> · km/h</small></p>
+      </div>
+      <p id="black-status" role="status"></p>
+    </div>
+    <p id="black-hint">Dotknij, aby wrócić</p>
+  </div>
+
   <div id="instance" role="alertdialog" aria-labelledby="instance-text" hidden>
     <p id="instance-text"></p>
     <button id="instance-button" class="action primary" type="button"></button>
@@ -653,6 +669,7 @@
   <script src="livemap.js"></script>
   <script src="drive.js"></script>
   <script src="measure.js"></script>
+  <script src="black.js"></script>
   <script src="navigation.js"></script>
   <script src="videostore.js"></script>
   <script src="recorder.js"></script>
