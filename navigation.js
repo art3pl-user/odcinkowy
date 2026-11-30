@@ -543,6 +543,8 @@
       return {
         arrow: state.arrow,
         distance: state.distance,
+        // Nazwa lub numer drogi, na którą prowadzi manewr (po myślniku w opisie)
+        street: state.distance ? state.text.split(' — ').slice(1).join(' — ') : '',
         // Opis tylko wtedy, gdy sama strzałka z odległością nie wystarcza
         note: state.distance ? '' : state.text,
         exit: state.arrow === '↺' ? /nr (\d+)/.exec(state.text)?.[1] || '' : '',

@@ -50,7 +50,7 @@
     return { line: '', head: '', text: glyph };
   }
 
-  // guide: { arrow, distance, note, exit } albo null, gdy nie ma trasy
+  // guide: { arrow, distance, street, note, exit } albo null, gdy nie ma trasy
   function paintGuide(guide) {
     el('black-nav').hidden = !guide;
     screen.classList.toggle('nav', Boolean(guide));
@@ -66,6 +66,7 @@
       arrow.classList.toggle('sign', Boolean(text));
     }
     put('black-distance', guide.distance);
+    put('black-street', guide.street);
     put('black-note', guide.note);
   }
 

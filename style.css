@@ -975,7 +975,22 @@ body.black { background: #000; }
 #black-arrow.sign #black-arrow-text { font-size: 80px; }
 #black-distance { font-size: min(14vw, 11vh); font-weight: 750; white-space: nowrap; color: #d4d4d4; }
 #black-note { max-width: 100%; padding: 0 4px; font-size: clamp(0.85rem, 4.5vmin, 1.4rem); font-weight: 700; color: #c9c9c9; }
-#black-distance:empty, #black-note:empty { display: none; }
+/* Długa nazwa ulicy zajmuje najwyżej dwa wiersze */
+#black-street {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 6px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: clamp(0.8rem, 4.2vmin, 1.3rem);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  color: #9a9a9a;
+}
+#black-distance:empty, #black-street:empty, #black-note:empty { display: none; }
 
 /* Z trasą: po lewej prędkość i średnie, po prawej wskazówka */
 #black.nav #black-inner { flex-direction: row; gap: 0; }
@@ -999,7 +1014,7 @@ body.black { background: #000; }
   #black.nav #black-trip, #black.nav #black-section { font-size: min(9vw, 16vh); }
   #black.nav #black-status { flex-basis: auto; }
   #black.nav small { font-size: clamp(0.7rem, 3.4vmin, 1.1rem); }
-  #black-arrow { width: min(34vw, 56vh); height: min(34vw, 56vh); }
+  #black-arrow { width: min(34vw, 50vh); height: min(34vw, 50vh); }
   #black-distance { font-size: min(10vw, 17vh); }
 }
 
