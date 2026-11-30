@@ -34,6 +34,10 @@
     return element;
   }
 
+  const sectionText = (t, s) => 'Odcinek ' + s.name + ': ' +
+    UI.speed(Route.corrected(s.averageKmh, t.correction)) + ' km/h' + (s.limit ? ' (limit ' + s.limit + ')' : '') +
+    (s.estimated ? ' · koniec oszacowany' : '') + (s.incomplete ? ' · bez końca' : '');
+
   // ---------- Lista ----------
 
   async function showList() {
@@ -62,6 +66,7 @@
           (t.interrupted ? ' · przerwany' : '') + (t.incomplete ? ' · bez końca odcinka' : '') +
           (t.estimated ? ' · koniec oszacowany (przerwa GPS)' : '') +
           (t.sectionName ? ' · ' + t.sectionName : '')),
+        ...(t.sections || []).map((s) => node('span', 'trip-details trip-section', sectionText(t, s))),
       );
       const item = node('li');
       item.append(link);
@@ -141,7 +146,8 @@
 
     const average = Route.corrected(trip.averageKmh, trip.correction);
     el('replay-summary').textContent = 'Średnia ' + UI.speed(average) + ' km/h · maks. ' +
-      speedText(Route.maxSpeed(trip.points)) + ' · ' + UI.km(trip.distanceM);
+      speedText(Route.maxSpeed(trip.points)) + ' · ' + UI.km(trip.distanceM) +
+      (trip.sections || []).map((s) => ' · ' + sectionText(trip, s)).join('');
 
     if (!map) {
       map = UI.createMap(el('replay-map'));

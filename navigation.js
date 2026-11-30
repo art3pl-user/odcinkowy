@@ -481,10 +481,7 @@
       if (screens.some((tree) => Layout.modules(tree).includes('map'))) continue;
       const next = Layout.addScreen(screens);
       if (next === screens) continue;
-      // Nowy ekran ma tylko przyciski; mapę wstawiamy nad nimi
-      const index = next.length - 1;
-      const withMap = Layout.addBeside(next, index, '', 'col', 'map');
-      Dashboard.save(key, Layout.setRatio(Layout.flip(withMap, index, ''), index, '', 0.85));
+      Dashboard.save(key, Layout.addBeside(next, next.length - 1, '', 'col', 'map'));
       added++;
     }
     UI.toast(added ? 'Dodano ekran z mapą — przewiń do niego na ekranie pomiaru'

@@ -2,10 +2,12 @@
 (function (root) {
   'use strict';
 
-  // Obraz nagrania jest zawsze poziomy, 16:9
-  const MODES = {
-    normal: { width: 1280, height: 720, fps: 24, previewFps: 12, bitrate: 2500000 },   // ok. 19 MB/min
-    saving: { width: 960, height: 540, fps: 15, previewFps: 5, bitrate: 1400000 },     // ok. 11 MB/min
+  // Rozdzielczości (16:9) i przepływność przy 24 klatkach na sekundę
+  const SIZES = {
+    480: { width: 854, height: 480, bitrate: 1000000 },
+    540: { width: 960, height: 540, bitrate: 1400000 },
+    720: { width: 1280, height: 720, bitrate: 2500000 },    // ok. 19 MB/min
+    1080: { width: 1920, height: 1080, bitrate: 5000000 },
   };
   const CHUNK_MS = 2000;         // co tyle obraz trafia do pamięci telefonu
   const DATA_MS = 500;           // tak często odświeżamy napisy na obrazie
@@ -32,14 +34,25 @@
   let showing = false;           // czy okna kamery mają obraz
   let full = false;              // podgląd na pełnym ekranie
   let stateText = '● REC';
-  let mode = MODES.normal;       // ustawienia trwającego nagrywania
+  let mode = null;               // ustawienia trwającego nagrywania
   let overlay = null;            // napisy na obrazie i chwila ich odczytu
   let overlayAt = 0;
   let previewAt = 0;
   let freeing = null;            // trwające zwalnianie miejsca
 
   const settings = () => Storage_.settings();
-  const wantedMode = () => (settings().saving ? MODES.saving : MODES.normal);
+  function wantedMode() {
+    const { resolution, fps, overlay: captions, saving } = settings();
+    const size = SIZES[resolution] || SIZES[540];
+    return {
+      ...size,
+      fps,
+      captions,
+      // Mniej klatek to mniej danych
+      bitrate: Math.round(size.bitrate * (fps < 24 ? 0.75 : 1)),
+      previewFps: Math.min(fps, saving ? 5 : 12),
+    };
+  }
   // Z zapasem 2 s, bo klip bywa o ułamek sekundy dłuższy lub krótszy od ustawionego
   const loopMs = ({ clipMinutes, loopClips } = settings()) => loopClips * (clipMinutes * 60000 - 2000);
 
@@ -55,6 +68,7 @@
 
   // ---------- Obraz z pomiarami ----------
 
+  // data = null: sam obraz, bez napisów
   function render(target, data, showSpeed) {
     const { width, height } = target.canvas;
     // Wypełniamy cały poziomy kadr; z obrazu pionowego bierzemy środkowy pas
@@ -64,6 +78,7 @@
     target.drawImage(video,
       (video.videoWidth - cropWidth) / 2, (video.videoHeight - cropHeight) / 2, cropWidth, cropHeight,
       0, 0, width, height);
+    if (!data) return;
 
     const unit = Math.min(width, height) / 18;
     const lines = [
@@ -72,6 +87,7 @@
       { size: unit * 0.75, text: [
         showSpeed ? data.speed + ' km/h' : '',
         showSpeed ? 'średnia ' + data.average + ' km/h' : '',
+        showSpeed ? data.section : '',
         showSpeed ? data.limit : '',
         data.date,
         data.position,
@@ -101,13 +117,19 @@
     const context2d = target.getContext('2d');
     // W pionie prędkość i średnia są duże na ekranie, więc podgląd ich nie powtarza;
     // w poziomie wystarczy pomniejszyć gotową klatkę nagrania
-    if (portrait.matches) render(context2d, overlay, false);
+    if (!mode.captions) render(context2d, null);
+    else if (portrait.matches) render(context2d, overlay, false);
     else context2d.drawImage(canvas, 0, 0, target.width, target.height);
   }
 
   // Nagranie zawsze ma komplet pomiarów
   function draw() {
     const now = Date.now();
+    // Bez napisów nagrywamy prosto z kamery — nie przerysowujemy każdej klatki
+    if (!mode.captions) {
+      drawPreview(now);
+      return;
+    }
     if (!overlay || now - overlayAt >= DATA_MS) {
       overlay = Measure.overlay();
       overlayAt = now;
@@ -130,7 +152,9 @@
     const clip = {
       id: String(now), startedAt: now, endedAt: now, size: 0,
       mime: (media.mimeType || type || 'video/webm').split(';')[0],
-      width: canvas.width, height: canvas.height, saved: now < keepUntil, finished: false,
+      width: mode.captions ? canvas.width : video.videoWidth,
+      height: mode.captions ? canvas.height : video.videoHeight,
+      saved: now < keepUntil, finished: false,
     };
     const entry = { media, clip, seq: 0, queue: Promise.resolve() };
 
@@ -284,9 +308,9 @@
       canvas.height = mode.height;
       overlay = null;
       if (video.videoWidth) draw();
-      output = canvas.captureStream(mode.fps);
+      output = mode.captions ? canvas.captureStream(mode.fps) : stream;
       current = beginClip();
-      timer = setInterval(tick, 1000 / mode.fps);
+      timer = setInterval(tick, 1000 / (mode.captions ? mode.fps : mode.previewFps));
       stream.getVideoTracks()[0].addEventListener('ended', () => {
         if (mine === generation) fail('Kamera została wyłączona przez telefon');
       });

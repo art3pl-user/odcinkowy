@@ -27,10 +27,10 @@
     return element;
   }
 
-  // Czy poddrzewo pokazuje coś poza przyciskami (wyłączona kamera się nie liczy)
+  // Czy poddrzewo coś pokazuje (wyłączona kamera się nie liczy)
   function hasContent(tree) {
     if (!tree) return false;
-    if (tree.m) return tree.m !== 'controls' && !(tree.m === 'camera' && !Recorder.showing());
+    if (tree.m) return !(tree.m === 'camera' && !Recorder.showing());
     return hasContent(tree.a) || hasContent(tree.b);
   }
 
@@ -59,9 +59,7 @@
   function tile(m, index) {
     const box = node('div', 'tile');
     box.dataset.module = m;
-    if (m === 'controls') {
-      box.append(el('controls-template').content.cloneNode(true));
-    } else if (m === 'map' && hiddenMaps().includes(mapKey(index))) {
+    if (m === 'map' && hiddenMaps().includes(mapKey(index))) {
       box.classList.add('collapsed');
       const button = node('button', 'map-show', 'Pokaż mapę');
       button.type = 'button';
@@ -71,7 +69,7 @@
       if (m === 'camera' && !Recorder.showing()) {
         const off = node('p', 'camera-off', 'Nagrywanie jest wyłączone.');
         const link = node('a', '', 'Włącz je w Konfiguracji');
-        link.href = '#konfiguracja';
+        link.href = '#konfiguracja/kamera';
         off.append(node('br'), link);
         box.append(off);
       }
@@ -88,9 +86,8 @@
     }
     const box = node('div', 'split ' + tree.dir);
     const parts = [tree.a, tree.b].map((child) => build(child, index));
-    // Przyciski pod lub nad inną sekcją i schowana mapa mają stały rozmiar
-    const fixed = [tree.a, tree.b].map((child, i) =>
-      (tree.dir === 'col' && child.m === 'controls') || parts[i].classList.contains('collapsed'));
+    // Schowana mapa ma stały, mały rozmiar
+    const fixed = parts.map((part) => part.classList.contains('collapsed'));
     [tree.ratio, 1 - tree.ratio].forEach((share, i) => {
       if (fixed[i]) parts[i].classList.add('fixed');
       else parts[i].style.flexGrow = fixed[1 - i] ? 1 : share;
@@ -130,9 +127,6 @@
       return dot;
     }));
     dots.hidden = screens().length < 2;
-    // W poziomie nagłówek jest zbędny tylko, gdy każdy ekran ma przyciski z menu
-    document.body.classList.toggle('docked',
-      landscape.matches && screens().every((tree) => Layout.modules(tree).includes('controls')));
     scrollToPage(false);
     showDots();
     changed();

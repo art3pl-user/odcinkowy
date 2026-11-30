@@ -66,7 +66,10 @@
     if (view === 'replay') History_.showTrip(id);
     if (view === 'recordings') Recordings.refresh();
     if (view === 'database') Database.render();
-    if (view === 'settings') renderSettings();
+    if (view === 'settings') {
+      showSettingsTab(id);
+      renderSettings();
+    }
   }
 
   // ---------- Belka menu na ekranie pomiaru ----------
@@ -100,6 +103,23 @@
   document.querySelector('header').addEventListener('click', () => showHeader(true));
   setAutoHide();
 
+  // ---------- Zakładki Konfiguracji ----------
+
+  const settingsTabs = document.querySelectorAll('[data-settings-tab]');
+  function showSettingsTab(tab) {
+    const camera = tab === 'kamera';
+    el('settings-general').hidden = camera;
+    el('settings-camera').hidden = !camera;
+    for (const button of settingsTabs) {
+      button.setAttribute('aria-pressed', String((button.dataset.settingsTab === 'kamera') === camera));
+    }
+  }
+  for (const button of settingsTabs) {
+    // replace: przełączanie zakładek nie zapełnia historii przycisku "wstecz"
+    button.addEventListener('click', () => location.replace('#konfiguracja' +
+      (button.dataset.settingsTab === 'kamera' ? '/kamera' : '')));
+  }
+
   // ---------- Konfiguracja ----------
 
   function renderSettings() {
@@ -131,13 +151,13 @@
   el('correction-reset').addEventListener('click', () => changeCorrection(0));
   const applySaving = () => document.body.classList.toggle('saving', Boolean(Storage_.settings().saving));
   applySaving();
-  for (const name of ['auto', 'sound', 'mapRotate', 'mapAutoZoom', 'autoHide', 'saving', 'sleepIdle']) {
+  for (const name of ['sound', 'mapRotate', 'mapAutoZoom', 'autoHide', 'saving', 'sleepIdle', 'overlay']) {
     const box = el('setting-' + name);
     box.checked = Boolean(Storage_.settings()[name]);
     box.addEventListener('change', () => {
       Storage_.setSetting(name, box.checked);
       if (name === 'autoHide') setAutoHide();
-      if (name === 'saving') {
+      if (name === 'saving' || name === 'overlay') {
         applySaving();
         Recorder.restart();
         renderSettings();
@@ -153,6 +173,19 @@
   const tolerance = el('setting-tolerance');
   tolerance.value = String(Storage_.settings().limitTolerance);
   tolerance.addEventListener('change', () => Storage_.setSetting('limitTolerance', Number(tolerance.value)));
+
+  const stopMinutes = el('setting-stop');
+  stopMinutes.value = String(Storage_.settings().stopMinutes);
+  stopMinutes.addEventListener('change', () => Storage_.setSetting('stopMinutes', Number(stopMinutes.value)));
+  for (const [id, name] of [['setting-resolution', 'resolution'], ['setting-fps', 'fps']]) {
+    const select = el(id);
+    select.value = String(Storage_.settings()[name]);
+    select.addEventListener('change', () => {
+      Storage_.setSetting(name, Number(select.value));
+      Recorder.restart();
+      renderSettings();
+    });
+  }
 
   const edge = el('setting-edge');
   edge.value = String(Storage_.settings().edge);
@@ -253,10 +286,8 @@
   el('about-news').addEventListener('click',
     () => Sheet.list('Co nowego w wersji ' + RELEASE.version, RELEASE.notes));
   // Sprawdzenie odbywa się na ekranie startowym, więc uruchamiamy aplikację od nowa
-  el('about-update').addEventListener('click', () => {
-    if (Measure.measuring()) UI.toast('Najpierw zatrzymaj pomiar');
-    else location.reload();
-  });
+  // Trwająca jazda zapisze się przy przeładowaniu
+  el('about-update').addEventListener('click', () => location.reload());
 
   // Listy w stylu aplikacji — po ustawieniu wartości początkowych
   for (const select of document.querySelectorAll('select')) Sheet.enhance(select);

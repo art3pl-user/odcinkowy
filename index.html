@@ -126,9 +126,10 @@
 
   <template id="average-template">
       <section class="panel average">
-        <h2>Średnia z odcinka</h2>
+        <h2>Średnia</h2>
         <div class="average-box">
-          <p><span class="value average-value">--</span> <span class="unit">km/h</span></p>
+          <div class="mean"><span class="value trip-average-value">--</span><span class="unit">Jazda · km/h</span></div>
+          <div class="mean section"><span class="value average-value">--</span><span class="unit"><span class="section-label">Odcinek</span> · km/h</span></div>
         </div>
         <dl class="stats">
           <div><dt>Dystans</dt><dd class="distance">0,00 km</dd></div>
@@ -212,17 +213,6 @@
     <canvas id="camera-canvas" width="1280" height="720"></canvas>
   </div>
 
-  <template id="controls-template">
-    <button class="menu-button" data-action="menu" type="button" aria-label="Menu" aria-controls="menu">
-      <span></span><span></span><span></span>
-    </button>
-    <button class="theme-toggle" data-action="theme" type="button" aria-label="Przełącz tryb dzień i noc">
-      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
-      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg>
-    </button>
-    <button class="toggle" data-action="toggle" type="button" disabled>START</button>
-  </template>
-
   <main id="view-navigation" hidden>
     <div class="column">
       <form id="nav-form" role="search">
@@ -267,7 +257,7 @@
   </main>
 
   <main id="view-history" hidden>
-    <p id="history-empty" class="note" hidden>Brak zapisanych pomiarów. Naciśnij START, a po STOP trasa pojawi się tutaj.</p>
+    <p id="history-empty" class="note" hidden>Brak tras. Zapis rusza sam po 5 sekundach jazdy, a po postoju trasa pojawi się tutaj.</p>
     <ul id="trip-list"></ul>
   </main>
 
@@ -315,6 +305,11 @@
         <button type="button" data-clips="saved" aria-pressed="false">Zapisane</button>
       </div>
       <p id="clips-info" class="note"></p>
+      <div id="clips-tools" class="row" hidden>
+        <button id="clips-select" class="action" type="button">Zaznacz wiele</button>
+        <button id="clips-all" class="action" type="button" hidden>Wszystkie</button>
+        <button id="clips-remove" class="action danger" type="button" hidden>Usuń</button>
+      </div>
       <ul id="clip-list"></ul>
     </div>
   </main>
@@ -345,6 +340,11 @@
 
   <main id="view-settings" hidden>
     <div class="column">
+    <div class="segmented two" role="group" aria-label="Zakładki konfiguracji">
+      <button type="button" data-settings-tab="general" aria-pressed="true">Ogólne</button>
+      <button type="button" data-settings-tab="kamera" aria-pressed="false">Kamera</button>
+    </div>
+    <div id="settings-general" class="settings-tab">
     <section class="group">
       <h2>Wygląd</h2>
       <div class="segmented" role="group" aria-label="Motyw">
@@ -364,7 +364,7 @@
     <section class="group">
       <h2>Bateria i temperatura</h2>
       <label class="item">
-        <span>Tryb oszczędny<small>Nagranie 540p zamiast 720p, rzadszy podgląd, prostsza mapa nocna</small></span>
+        <span>Tryb oszczędny<small>Rzadszy podgląd kamery, prostsza mapa nocna, bez migającej ramki</small></span>
         <input id="setting-saving" class="switch" type="checkbox" role="switch">
       </label>
       <label class="item">
@@ -401,11 +401,22 @@
     </section>
 
     <section class="group">
+      <h2>Jazda</h2>
+      <div class="item">
+        <span>Zakończ jazdę po postoju<small>Zapis rusza sam po 5 s jazdy</small></span>
+        <select id="setting-stop" aria-label="Zakończ jazdę po postoju">
+          <option value="1">1 min</option>
+          <option value="2">2 min</option>
+          <option value="3">3 min</option>
+          <option value="5">5 min</option>
+          <option value="10">10 min</option>
+        </select>
+      </div>
+      <p class="hint">Trasa i średnie liczą się tylko przy otwartej aplikacji i włączonym ekranie — przeglądarka wstrzymuje GPS w tle.</p>
+    </section>
+
+    <section class="group">
       <h2>Odcinki i sygnały</h2>
-      <label class="item">
-        <span>Automatyczny pomiar<small>Start po minięciu początku odcinka, stop po minięciu końca</small></span>
-        <input id="setting-auto" class="switch" type="checkbox" role="switch">
-      </label>
       <label class="item">
         <span>Sygnał dźwiękowy</span>
         <input id="setting-sound" class="switch" type="checkbox" role="switch">
@@ -443,11 +454,55 @@
       <p class="hint">Dane OpenStreetMap pobierane z internetu (overpass-api.de) dla okolicy, w której jedziesz — serwer otrzymuje przybliżone położenie. Pobrane obszary są pamiętane. „?” oznacza brak lub niepewne dane. Dane mogą być błędne i nie uwzględniają tymczasowych ograniczeń — zawsze obowiązują znaki.</p>
     </section>
 
+
     <section class="group">
-      <h2>Wideorejestrator</h2>
+      <h2>Korekta prędkości</h2>
+      <div class="stepper">
+        <button id="correction-minus" type="button" aria-label="Zmniejsz o 1 km/h">−</button>
+        <div><span id="correction">0</span> km/h</div>
+        <button id="correction-plus" type="button" aria-label="Zwiększ o 1 km/h">+</button>
+      </div>
+      <p id="correction-preview" class="preview"></p>
+      <button id="correction-reset" class="action" type="button">Wyzeruj</button>
+      <p class="hint">Dodawana do aktualnej i średniej prędkości. Na postoju zawsze widać 0. Dystans i czas się nie zmieniają. Pomiar w Historii zachowuje korektę z chwili zapisu.</p>
+    </section>
+
+    <section class="group">
+      <h2>O aplikacji</h2>
+      <p id="about-version" class="hint"></p>
+      <div class="row">
+        <button id="about-update" class="action" type="button">Sprawdź aktualizacje</button>
+        <button id="about-news" class="action" type="button">Co nowego</button>
+      </div>
+    </section>
+    </div>
+    <div id="settings-camera" class="settings-tab" hidden>
+    <section class="group">
+      <h2>Nagrywanie obrazu</h2>
       <label class="item">
         <span>Nagrywanie w pętli<small>Gdy aplikacja jest otwarta, bez dźwięku</small></span>
         <input id="setting-recording" class="switch" type="checkbox" role="switch">
+      </label>
+      <div class="item">
+        <span>Rozdzielczość<small>Niższa: mniej energii i ciepła</small></span>
+        <select id="setting-resolution" aria-label="Rozdzielczość">
+          <option value="480">480p</option>
+          <option value="540">540p</option>
+          <option value="720">720p</option>
+          <option value="1080">1080p</option>
+        </select>
+      </div>
+      <div class="item">
+        <span>Klatki na sekundę</span>
+        <select id="setting-fps" aria-label="Klatki na sekundę">
+          <option value="15">15</option>
+          <option value="24">24</option>
+          <option value="30">30</option>
+        </select>
+      </div>
+      <label class="item">
+        <span>Napisy na nagraniu<small>Prędkość, średnia, data i położenie. Wyłączone: dużo mniej pracy telefonu, a nagranie ma orientację telefonu</small></span>
+        <input id="setting-overlay" class="switch" type="checkbox" role="switch">
       </label>
       <div class="item">
         <span>Długość nagrania</span>
@@ -459,8 +514,8 @@
         </select>
       </div>
       <div class="item">
-        <span>Poprzednie nagrania w pętli</span>
-        <select id="setting-loop" aria-label="Poprzednie nagrania w pętli">
+        <span>Ilość nagrań w pętli</span>
+        <select id="setting-loop" aria-label="Ilość nagrań w pętli">
           <option value="1">1</option>
           <option value="5">5</option>
           <option value="10">10</option>
@@ -488,27 +543,7 @@
       <p id="recording-state" class="preview" role="status"></p>
       <p class="hint">Pętla usuwa tylko najstarsze niezapisane nagrania. Zapisane przyciskiem „Zapisz” lub „Zachowaj” oraz po wykryciu uderzenia trafiają do Nagrania → Zapisane i usuwasz je wyłącznie ręcznie. Nagrywanie zatrzymuje się po zminimalizowaniu aplikacji.</p>
     </section>
-
-    <section class="group">
-      <h2>Korekta prędkości</h2>
-      <div class="stepper">
-        <button id="correction-minus" type="button" aria-label="Zmniejsz o 1 km/h">−</button>
-        <div><span id="correction">0</span> km/h</div>
-        <button id="correction-plus" type="button" aria-label="Zwiększ o 1 km/h">+</button>
-      </div>
-      <p id="correction-preview" class="preview"></p>
-      <button id="correction-reset" class="action" type="button">Wyzeruj</button>
-      <p class="hint">Dodawana do aktualnej i średniej prędkości. Na postoju zawsze widać 0. Dystans i czas się nie zmieniają. Pomiar w Historii zachowuje korektę z chwili zapisu.</p>
-    </section>
-
-    <section class="group">
-      <h2>O aplikacji</h2>
-      <p id="about-version" class="hint"></p>
-      <div class="row">
-        <button id="about-update" class="action" type="button">Sprawdź aktualizacje</button>
-        <button id="about-news" class="action" type="button">Co nowego</button>
-      </div>
-    </section>
+    </div>
     </div>
   </main>
 
@@ -616,6 +651,7 @@
   <script src="places.js"></script>
   <script src="follow.js"></script>
   <script src="livemap.js"></script>
+  <script src="drive.js"></script>
   <script src="measure.js"></script>
   <script src="navigation.js"></script>
   <script src="videostore.js"></script>

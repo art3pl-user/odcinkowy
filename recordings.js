@@ -1,4 +1,5 @@
-// Zakładka "Nagrania": pętla i zapisane, odtwarzanie, zapis w telefonie i usuwanie.
+// Zakładka "Nagrania": pętla i zapisane, odtwarzanie, zapis w telefonie i usuwanie
+// pojedyncze lub wielu naraz.
 (function (root) {
   'use strict';
 
@@ -8,10 +9,16 @@
   const keepButton = el('clip-keep');
   const deleteButton = el('clip-delete');
   const tabs = document.querySelectorAll('[data-clips]');
+  const selectButton = el('clips-select');
+  const allButton = el('clips-all');
+  const removeButton = el('clips-remove');
 
   let selected = null;     // { clip, file, url }
   let request = 0;
   let tab = 'loop';        // loop: nagrania w pętli, saved: zapisane
+  let marking = false;     // zaznaczanie wielu nagrań
+  const marked = new Set();
+  let visible = [];        // nagrania na wyświetlonej liście
   let listed = 0;          // numer odświeżenia listy, spóźnione odczyty pomijamy
 
   const megabytes = (bytes) => (bytes / 1e6).toFixed(0) + ' MB';
@@ -109,21 +116,82 @@
       tab === 'saved' && shown.length ? 'Zapisane nagrania usuwasz tylko ręcznie.' : '',
     ].filter(Boolean).join(' · ');
 
+    visible = shown;
+    for (const id of marked) if (!shown.some((c) => c.id === id)) marked.delete(id);
+    if (!shown.length) marking = false;
+    showTools();
+
     el('clip-list').replaceChildren(...shown.map((clip) => {
       const button = node('button', 'trip');
       button.type = 'button';
-      button.append(
-        node('strong', '', title(clip)),
-        node('span', 'trip-average', clip.saved ? '★' : '▶'),
-        node('span', 'trip-details', details(clip)),
-      );
-      button.addEventListener('click', () => select(clip));
+      const icon = node('span', 'trip-average');
+      const mark = () => {
+        icon.textContent = marking ? (marked.has(clip.id) ? '☑' : '☐') : clip.saved ? '★' : '▶';
+        if (marking) button.setAttribute('aria-pressed', String(marked.has(clip.id)));
+      };
+      mark();
+      button.append(node('strong', '', title(clip)), icon, node('span', 'trip-details', details(clip)));
+      button.addEventListener('click', () => {
+        if (!marking) {
+          select(clip);
+          return;
+        }
+        if (!marked.delete(clip.id)) marked.add(clip.id);
+        mark();
+        showTools();
+      });
       const item = node('li');
       item.append(button);
       return item;
     }));
     if (selected && !clips.some((c) => c.id === selected.clip.id)) close();
   }
+
+  // ---------- Zaznaczanie wielu ----------
+
+  const chosen = () => visible.filter((c) => marked.has(c.id));
+
+  function showTools() {
+    el('clips-tools').hidden = !visible.length;
+    selectButton.textContent = marking ? 'Anuluj' : 'Zaznacz wiele';
+    allButton.hidden = removeButton.hidden = !marking;
+    allButton.textContent = marked.size === visible.length ? 'Odznacz' : 'Wszystkie';
+    removeButton.textContent = 'Usuń (' + marked.size + ')';
+    removeButton.disabled = !marked.size;
+  }
+
+  function setMarking(on) {
+    marking = on;
+    marked.clear();
+    close();
+    refresh();
+  }
+
+  selectButton.addEventListener('click', () => setMarking(!marking));
+  allButton.addEventListener('click', () => {
+    if (marked.size === visible.length) marked.clear();
+    else for (const clip of visible) marked.add(clip.id);
+    refresh();
+  });
+  removeButton.addEventListener('click', () => {
+    const list = chosen();
+    if (!list.length) return;
+    const size = megabytes(list.reduce((sum, c) => sum + c.size, 0));
+    const saved = list.filter((c) => c.saved).length;
+    Sheet.choose('Usunąć nagrania: ' + list.length + ' (' + size + ')' +
+      (saved ? ', w tym zapisane: ' + saved : '') + '?',
+    [{ value: 'yes', label: 'Usuń na stałe' }, { value: 'no', label: 'Anuluj' }], async (choice) => {
+      if (choice !== 'yes') return;
+      try {
+        for (const clip of list) await VideoStore.remove(clip.id);
+        UI.toast('Usunięto nagrania: ' + list.length);
+      } catch (err) {
+        console.error(err);
+        UI.toast('Nie udało się usunąć wszystkich nagrań');
+      }
+      setMarking(false);
+    });
+  });
 
   // Na telefonie otwiera okno udostępniania (np. "Zachowaj wideo"), inaczej pobiera plik
   el('clip-export').addEventListener('click', async () => {
@@ -149,6 +217,8 @@
   for (const button of tabs) {
     button.addEventListener('click', () => {
       tab = button.dataset.clips;
+      marking = false;
+      marked.clear();
       close();
       refresh();
     });
@@ -197,5 +267,12 @@
     refresh();
   });
 
-  root.Recordings = { refresh, leave: close };
+  root.Recordings = {
+    refresh,
+    leave() {
+      marking = false;
+      marked.clear();
+      close();
+    },
+  };
 })(this);

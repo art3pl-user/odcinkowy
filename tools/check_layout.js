@@ -4,14 +4,16 @@ const assert = require('assert');
 const L = require('../layout.js');
 
 const all = (screens) => screens.flatMap((s) => L.modules(s));
-// Reguły: poprawne drzewo, moduł najwyżej raz na ekranie, przyciski gdzieś są
+// Reguły: poprawne drzewo, moduł najwyżej raz na ekranie
 function valid(screens, step) {
   assert(screens.length >= 1 && screens.length <= L.MAX_SCREENS, step);
-  assert(all(screens).includes('controls'), step + ': brak przycisków');
   for (const s of screens) {
     assert.strictEqual(new Set(L.modules(s)).size, L.modules(s).length, step + ': powtórzony moduł');
   }
-  assert.deepStrictEqual(L.sanitize({ portrait: screens }).portrait, screens, step + ': nie przetrwa zapisu');
+  // Układ bez żadnego modułu zastępuje domyślny
+  if (screens.some(Boolean)) {
+    assert.deepStrictEqual(L.sanitize({ portrait: screens }).portrait, screens, step + ': nie przetrwa zapisu');
+  }
 }
 
 const paths = (node, path = '') => (!node ? [''] : node.m ? [path]
@@ -24,13 +26,17 @@ assert.deepStrictEqual(L.sanitize({ portrait: [{ m: 'zly' }], landscape: 'x' }),
 assert.deepStrictEqual(L.sanitize(null), L.defaults());
 
 // Te same moduły na dwóch ekranach (zgłoszony błąd)
-let two = [{ m: 'controls' }, { m: 'controls' }];
+let two = [null, null];
 for (const i of [0, 1]) {
   for (const m of ['speed', 'average', i ? 'camera' : 'map']) two = L.addBeside(two, i, '', 'col', m);
 }
 assert.deepStrictEqual(two.map((s) => L.modules(s).sort()),
-  [['average', 'controls', 'map', 'speed'], ['average', 'camera', 'controls', 'speed']]);
+  [['average', 'map', 'speed'], ['average', 'camera', 'speed']]);
 valid(two, 'dwa ekrany');
+
+// Zapisany układ z dawnymi przyciskami START/STOP
+const old = { portrait: [{ dir: 'col', ratio: 0.8, a: { m: 'speed' }, b: { m: 'controls' } }, { m: 'controls' }] };
+assert.deepStrictEqual(L.sanitize(old).portrait, [{ m: 'speed' }]);
 
 // Losowe ciągi operacji nie mogą zepsuć układu
 let seed = 1;

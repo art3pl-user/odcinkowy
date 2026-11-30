@@ -29,8 +29,6 @@
     return true;
   }
 
-  const NEEDS_START = 'Przyciski START/STOP muszą zostać przynajmniej na jednym ekranie';
-
   // Ścieżka do pierwszego pola w poddrzewie
   function firstLeaf(tree, path = '') {
     return !tree || tree.m ? path : firstLeaf(tree.a, path + 'a');
@@ -85,17 +83,9 @@
     const a = drawNode(tree.a, path + 'a');
     const b = drawNode(tree.b, path + 'b');
     const handle = node('div', 'divider');
-    const fixed = tree.dir === 'col' && (tree.a.m === 'controls' || tree.b.m === 'controls');
-    if (fixed) {
-      const [still, rest] = tree.a.m === 'controls' ? [a, b] : [b, a];
-      still.classList.add('fixed');
-      rest.style.flexGrow = 1;
-    } else {
-      a.style.flexGrow = tree.ratio;
-      b.style.flexGrow = 1 - tree.ratio;
-      drag(handle, box, a, b, tree, path);
-    }
-    handle.classList.toggle('fixed', fixed);
+    a.style.flexGrow = tree.ratio;
+    b.style.flexGrow = 1 - tree.ratio;
+    drag(handle, box, a, b, tree, path);
     box.append(a, handle, b);
     return box;
   }
@@ -134,11 +124,9 @@
     const parent = selected.slice(0, -1);
     const split = selected ? Layout.at(screens()[index], parent) : null;
     const tile = Layout.at(screens()[index], selected);
-    const fixedHeight = split?.dir === 'col' &&
-      (split.a.m === 'controls' || split.b.m === 'controls');
     el('editor-split').hidden = !split;
-    el('editor-size-row').hidden = !split || fixedHeight;
-    if (split && !fixedHeight) {
+    el('editor-size-row').hidden = !split;
+    if (split) {
       const share = selected.endsWith('a') ? split.ratio : 1 - split.ratio;
       const percent = Math.round(share * 100);
       el('editor-size').value = percent;
@@ -219,7 +207,7 @@
     });
   }
   el('editor-remove-screen').addEventListener('click', () => {
-    if (apply(Layout.removeScreen(screens(), index), NEEDS_START)) {
+    if (apply(Layout.removeScreen(screens(), index))) {
       selected = '';
       draw();
     }
@@ -227,14 +215,14 @@
   el('editor-change').addEventListener('click', () => {
     const current = Layout.at(screens()[index], selected).m;
     chooseModule('Zmień moduł', current, (m) => {
-      if (apply(Layout.setModule(screens(), index, selected, m), NEEDS_START)) select(m);
+      if (apply(Layout.setModule(screens(), index, selected, m))) select(m);
     });
   });
   el('editor-beside').addEventListener('click', () => addModule('row'));
   el('editor-below').addEventListener('click', () => addModule('col'));
   el('editor-empty').addEventListener('click', () => addModule());
   el('editor-delete').addEventListener('click', () => {
-    if (apply(Layout.remove(screens(), index, selected), NEEDS_START)) {
+    if (apply(Layout.remove(screens(), index, selected))) {
       selected = '';
       draw();
     }

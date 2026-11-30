@@ -6,7 +6,7 @@
 
   const MODULES = {
     speed: 'Prędkość',
-    average: 'Średnia z odcinka',
+    average: 'Średnia z jazdy i odcinka',
     map: 'Mapa',
     camera: 'Kamera',
     limit: 'Ograniczenie prędkości',
@@ -14,11 +14,8 @@
     search: 'Szukaj celu',
     places: 'Ulubione i ostatnie cele',
     assistant: 'Asystent odcinka',
-    controls: 'Przyciski START/STOP',
   };
-  // Każdy moduł może być na każdym ekranie, ale na jednym ekranie tylko raz.
-  // Przyciski muszą zostać przynajmniej na jednym ekranie.
-  const CONTROLS = 'controls';
+  // Każdy moduł może być na każdym ekranie, ale na jednym ekranie tylko raz
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
   const MAX_SCREENS = 6;
@@ -34,8 +31,8 @@
     const side = right === 'map' || right === 'camera' ? leaf(right)
       : split('col', 0.5, leaf('map'), leaf('camera'));
     return {
-      portrait: [split('col', 0.85, split('col', 0.72, readings(0.64), leaf('camera')), leaf('controls'))],
-      landscape: [split('row', 0.39, split('col', 0.8, readings(0.6), leaf('controls')), side)],
+      portrait: [split('col', 0.72, readings(0.58), leaf('camera'))],
+      landscape: [split('row', 0.39, readings(0.55), side)],
     };
   }
 
@@ -50,8 +47,6 @@
     }
     return list;
   }
-
-  const hasControls = (screens) => screens.some((s) => modules(s).includes(CONTROLS));
 
   // Zwraca drzewo, w którym węzeł target zastąpiono; null usuwa go i zostaje sąsiad
   function swapNode(node, target, replacement) {
@@ -101,7 +96,7 @@
     const other = findLeaf(next[index], m);
     if (other) other.m = target.m;
     target.m = m;
-    return hasControls(next) ? next : screens;
+    return next;
   }
 
   function remove(screens, index, path) {
@@ -109,7 +104,7 @@
     const target = at(next[index], path);
     if (!target) return screens;
     next[index] = swapNode(next[index], target, null);
-    return hasControls(next) ? next : screens;
+    return next;
   }
 
   // Zmiany podziału wskazanego ścieżką: wielkość, kierunek, kolejność
@@ -130,14 +125,14 @@
     n.ratio = 1 - n.ratio;
   });
 
-  // Nowy ekran od razu ma przyciski, żeby dało się na nim sterować pomiarem
+  // Nowy ekran jest pusty — moduły dodaje użytkownik
   function addScreen(screens) {
-    return screens.length >= MAX_SCREENS ? screens : [...clone(screens), leaf(CONTROLS)];
+    return screens.length >= MAX_SCREENS ? screens : [...clone(screens), null];
   }
 
   function removeScreen(screens, index) {
     const next = clone(screens).filter((_, i) => i !== index);
-    return next.length && hasControls(next) ? next : screens;
+    return next.length ? next : screens;
   }
 
   function moveScreen(screens, index, step) {
@@ -166,8 +161,12 @@
     const result = defaults(right);
     for (const key of Object.keys(result)) {
       if (!Array.isArray(saved?.[key])) continue;
-      const screens = saved[key].slice(0, MAX_SCREENS).map((screen) => clean(screen, new Set()));
-      if (screens.length && hasControls(screens)) result[key] = screens;
+      // Ekran, który miał tylko usunięte moduły (np. dawne przyciski), pomijamy
+      const screens = saved[key].slice(0, MAX_SCREENS)
+        .map((screen) => ({ screen, clean: clean(screen, new Set()) }))
+        .filter((s) => s.clean || !s.screen)
+        .map((s) => s.clean);
+      if (screens.some(Boolean)) result[key] = screens;
     }
     return result;
   }

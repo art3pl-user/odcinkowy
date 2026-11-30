@@ -1,4 +1,4 @@
-// Zakładka "Odcinkowy pomiar": GPS, pomiar, zapis trasy i mapa na żywo.
+// Zakładka "Odcinkowy pomiar": GPS, automatyczny zapis jazdy, pomiar odcinków i mapa.
 (function (root) {
   'use strict';
 
@@ -6,6 +6,7 @@
   const AUTOSAVE_MS = 5000;   // co ile zapisywać trwający pomiar (długą trasę rzadziej)
   const MAX_AUTOSAVE_MS = 30000;
   const IDLE_MS = 5 * 60000;  // po tylu minutach postoju ekran może zgasnąć
+  const MIN_TRIP_M = 100;     // krótsze przejazdy (np. przestawienie auta) pomijamy
 
   const GAUGE_MAX = 180;      // km/h
   const GAUGE_ARC = 414.7;    // długość łuku 270° o promieniu 88
@@ -13,7 +14,8 @@
   const SECTIONS_STEP_M = 5000;      // po takiej drodze wybieramy je od nowa
 
   const { el } = UI;
-  const tracker = Tracker.createTracker();
+  const tracker = Tracker.createTracker();        // bieżąca prędkość i pozycja
+  const drive = Drive.createDetector(() => Storage_.settings().stopMinutes * 60000);
   const watcher = Sections.createWatcher();
   let course = null;       // kierunek jazdy w stopniach
   let courseFrom = null;
@@ -21,17 +23,19 @@
   let sectionLayer = null;
   let watchId = null;
   let receivedAt = 0;      // kiedy przyszedł ostatni dobry odczyt (zegar telefonu)
-  let startedAt = null;    // do płynnego licznika czasu
   let wakeLock = null;
   let movedAt = Date.now();    // ostatni ruch lub dotknięcie ekranu
-  let trip = null;         // nagrywana trasa
+  let trip = null;         // zapisywana jazda: { id, startedAt, points, sections }
+  let tripTracker = null;  // średnia z całej jazdy
+  let tripStats = null;    // wynik do ostatniego ruchu, bez końcowego postoju
+  let section = null;      // trwający pomiar odcinkowy: { info, tracker }
+  let lastSection = null;  // wynik ostatniego pomiaru odcinkowego
   let savedAt = 0;
   let correction = Storage_.loadCorrection();
-  let ready = false;       // START działa dopiero po ekranie startowym
+  let ready = false;       // GPS rusza dopiero po ekranie startowym
   let zone = { inside: null, upcoming: null };   // położenie względem odcinków pomiarowych
 
   const maps = new Map();  // element mapy na ekranie → mapa Leaflet i jej stan
-  let routeOnMap = [];     // punkty ostatniego pomiaru pokazane na mapie
   let status = { text: 'Szukam sygnału GPS…', error: false };
 
   // Wpisuje wartość we wszystkie egzemplarze modułu
@@ -58,6 +62,8 @@
   }
 
   function render() {
+    // Postój bez nowych odczytów też kończy jazdę
+    if (!section && drive.expired(Date.now())) finishTrip();
     Alerts.tick();
     const fresh = Date.now() - receivedAt < STALE_MS;
     const speed = fresh ? Route.corrected(tracker.speedKmh(), correction) : null;
@@ -83,16 +89,35 @@
       arc.style.opacity = part > 0 ? 1 : 0;
     });
 
-    const s = tracker.section();
-    write('average', '.average-value', UI.speed(s ? Route.corrected(s.averageKmh, correction) : null));
-    write('average', '.distance', UI.km(s ? s.distanceM : 0));
+    showAverages();
+  }
 
-    let seconds = s ? s.seconds : 0;
-    if (s && s.running && !s.waiting) {
-      if (startedAt === null) startedAt = Date.now() - s.seconds * 1000;
-      seconds = (Date.now() - startedAt) / 1000;
+  // Dwie niezależne średnie: z całej jazdy i z odcinka pomiarowego
+  function averages() {
+    const shown = (kmh) => UI.speed(Route.corrected(kmh, correction));
+    const part = section ? section.tracker.section() : lastSection;
+    // Po zakończeniu jazdy zostaje jej wynik do rozpoczęcia następnej
+    const whole = tripStats;
+    return {
+      trip: shown(whole ? whole.averageKmh : null),
+      section: shown(part ? part.averageKmh : null),
+      sectionLabel: section ? 'Odcinek' : lastSection ? 'Ostatni odcinek' : 'Odcinek',
+      distanceM: whole ? whole.distanceM : 0,
+      seconds: whole ? whole.seconds : 0,
+    };
+  }
+
+  function showAverages() {
+    const now = averages();
+    write('average', '.trip-average-value', now.trip);
+    write('average', '.average-value', now.section);
+    write('average', '.section-label', now.sectionLabel);
+    write('average', '.distance', UI.km(now.distanceM));
+    write('average', '.time', UI.duration(now.seconds));
+    for (const box of Dashboard.all('average')) {
+      box.classList.toggle('recording', Boolean(trip));
+      box.classList.toggle('measuring', Boolean(section));
     }
-    write('average', '.time', UI.duration(seconds));
   }
 
   // Znak ograniczenia: w module ograniczenia i w rogu prędkości; czerwone cyfry po przekroczeniu
@@ -158,17 +183,7 @@
 
   // ---------- Mapa ----------
 
-  // Przyciski START/STOP są na kilku ekranach i powstają przy zmianie układu
-  function showControls() {
-    for (const button of document.querySelectorAll('.toggle')) {
-      button.disabled = !ready;
-      button.textContent = trip ? 'STOP' : 'START';
-      button.classList.toggle('running', Boolean(trip));
-    }
-  }
-
   function layoutChanged() {
-    showControls();
     showStatus();
     // Asystent pokazuje to samo co stały baner na odcinku
     document.body.classList.toggle('assistant-shown', Boolean(Dashboard.current('assistant')));
@@ -188,7 +203,6 @@
       live,
       sectionLayer: L.layerGroup().addTo(map),
       navLayer: L.layerGroup().addTo(map),       // trasa nawigacji pod zapisem przejazdu
-      line: L.polyline(routeOnMap, { color: '#1565c0', weight: 5 }).addTo(map),
       marker: UI.dot('#1565c0'),
     };
     maps.set(box, state);
@@ -202,13 +216,8 @@
     const box = Dashboard.current('map');
     if (!box) return;
     const state = maps.get(box) || createMap(box);
-    const { live, line, marker } = state;
-    // Ślad i znacznik zmieniamy tylko, gdy jest co zmieniać
-    if (state.route !== routeOnMap || state.points !== routeOnMap.length) {
-      state.route = routeOnMap;
-      state.points = routeOnMap.length;
-      line.setLatLngs(routeOnMap);
-    }
+    // Śladu jazdy nie rysujemy na bieżąco (oszczędność energii) — jest w Historii
+    const { live, marker } = state;
     const fix = tracker.lastFix();
     if (fix) {
       const place = fix.lat + ',' + fix.lon;
@@ -244,12 +253,11 @@
     }
   }
 
-  // Po zmianie trasy rysujemy ją od nowa; zapis przejazdu zostaje na wierzchu
+  // Po zmianie trasy nawigacji rysujemy ją od nowa
   function drawNavigation() {
-    for (const { navLayer, line } of maps.values()) {
+    for (const { navLayer } of maps.values()) {
       navLayer.clearLayers();
       Navigation.draw(navLayer);
-      line.bringToFront();
     }
   }
 
@@ -260,36 +268,57 @@
     }
   }
 
-  // ---------- Zapis trasy ----------
+  // ---------- Zapis jazdy ----------
 
-  function recordPoint() {
-    const fix = tracker.lastFix();
-    const kmh = tracker.speedKmh();
-    const added = Route.addPoint(trip.points, {
+  function recordPoint(fix, kmh) {
+    Route.addPoint(trip.points, {
       t: fix.t,
       lat: fix.lat,
       lon: fix.lon,
       speed: kmh === null ? null : Math.round(kmh * 10) / 10,
       accuracy: Math.round(fix.accuracy),
     }, Tracker.distanceM);
-    if (added) routeOnMap.push([fix.lat, fix.lon]);
+  }
+
+  // Jazda zaczyna się od pierwszego odczytu ruchu, jeszcze przed jej wykryciem
+  function startTrip(fixes) {
+    followAgain();
+    tripTracker = Tracker.createTracker();
+    tripTracker.start(fixes[0].t);
+    trip = { id: String(fixes[0].t), startedAt: fixes[0].t, points: [], sections: [] };
+    for (const fix of fixes) {
+      tripTracker.update(fix);
+      recordPoint(fix, tripTracker.speedKmh());
+    }
+    tripStats = tripTracker.section();
+    savedAt = 0;
+    UI.toast('Jazda wykryta — zapisuję trasę');
+  }
+
+  function continueTrip(fix, moving) {
+    tripTracker.update(fix);
+    if (moving) {
+      recordPoint(fix, tripTracker.speedKmh());
+      tripStats = tripTracker.section();
+    }
+    const every = Math.min(MAX_AUTOSAVE_MS, AUTOSAVE_MS + trip.points.length * 5);
+    if (Date.now() - savedAt >= every) autosave();
   }
 
   function snapshot(finished) {
-    const s = tracker.section();
     return {
       ...trip,
       finished,
-      endedAt: Date.now(),
-      distanceM: s.distanceM,
-      seconds: s.seconds,
-      averageKmh: s.averageKmh,
+      endedAt: trip.points[trip.points.length - 1]?.t || trip.startedAt,
+      distanceM: tripStats.distanceM,
+      seconds: tripStats.seconds,
+      averageKmh: tripStats.averageKmh,
       correction,
     };
   }
 
   function autosave() {
-    if (!trip || !trip.points.length) return;
+    if (!trip || trip.points.length < 2) return;
     savedAt = Date.now();
     Storage_.saveTrip(snapshot(false)).catch((err) => {
       console.error(err);
@@ -297,76 +326,66 @@
     });
   }
 
-  // now: chwila startu; section: odcinek przy starcie automatycznym
-  function start(now = Date.now(), section = null) {
-    startedAt = null;
-    savedAt = 0;
-    routeOnMap = [];
-    followAgain();
-    tracker.start(now);
-    trip = { id: String(now), startedAt: now, points: [] };
-    if (section) {
-      trip.auto = true;
-      trip.sectionId = section.id;
-      trip.sectionName = section.name;
-    }
-    // Świeży odczyt sprzed naciśnięcia START to pierwszy punkt trasy
-    if (!tracker.section().waiting) recordPoint();
-    showControls();
-    if (watchId === null) watchGps();
-  }
-
-  async function stop(extra) {
-    tracker.stop();
-    const done = { ...snapshot(true), ...extra };
+  async function finishTrip() {
+    if (!trip) return;
+    const done = snapshot(true);
     trip = null;
-    showControls();
+    tripTracker = null;
     try {
-      if (done.points.length < 2) {
+      if (done.points.length < 2 || done.distanceM < MIN_TRIP_M) {
         await Storage_.deleteTrip(done.id);
-        UI.toast('Za mało danych GPS — pomiaru nie zapisano');
-      } else {
-        try {
-          await Storage_.saveTrip(done);
-        } catch (err) {
-          // Pomiar jest ważniejszy niż najstarsze nagranie w pętli
-          if (!await Recorder.freeSpace()) throw err;
-          await Storage_.saveTrip(done);
-        }
-        UI.toast('Zapisano w Historii');
+        return;
       }
+      try {
+        await Storage_.saveTrip(done);
+      } catch (err) {
+        // Trasa jest ważniejsza niż najstarsze nagranie w pętli
+        if (!await Recorder.freeSpace()) throw err;
+        await Storage_.saveTrip(done);
+      }
+      UI.toast('Jazda zakończona — trasa jest w Historii');
     } catch (err) {
       console.error(err);
-      UI.toast('Błąd zapisu — pomiar nie trafił do Historii');
+      UI.toast('Błąd zapisu — trasa nie trafiła do Historii');
     }
   }
 
   // ---------- Odcinki ----------
 
-  // Sygnały i automatyczny start/stop. Punkt minięcia leży między odczytami,
-  // więc dopisujemy go do pomiaru przed bieżącym odczytem.
+  // Pomiar odcinkowy ma własny licznik, niezależny od średniej z jazdy
+  function startSection(event) {
+    const meter = Tracker.createTracker();
+    meter.update(event.at);
+    meter.start(event.at.t);
+    section = { info: event.section, tracker: meter };
+  }
+
+  function endSection(event) {
+    if (!section || section.info.id !== event.section.id) return;
+    if (event.type === 'end') section.tracker.update(event.at);
+    const result = section.tracker.section();
+    lastSection = {
+      name: section.info.name,
+      limit: section.info.limit,
+      averageKmh: result.averageKmh,
+      distanceM: result.distanceM,
+      seconds: result.seconds,
+      ...(event.estimated && { estimated: true }),
+      ...(event.type === 'abandon' && { incomplete: true }),
+    };
+    section = null;
+    if (trip && result.distanceM > 0) trip.sections.push(lastSection);
+  }
+
+  // Sygnały oraz początek i koniec pomiaru. Punkt minięcia leży między odczytami,
+  // więc trafia do licznika przed bieżącym odczytem.
   function watchSections(fix) {
     const result = watcher.update(fix, Storage_.settings().approachM);
     // Odczyt bez ruchu nie mówi nic o odcinku przed nami
     zone = { inside: result.inside, upcoming: result.idle ? zone.upcoming : result.upcoming };
     for (const event of result.events) {
-      if (event.type === 'start' && Storage_.settings().auto) {
-        if (trip) {
-          UI.toast('Pomiar już trwa — nie uruchamiam nowego');
-        } else {
-          tracker.update(event.at);
-          start(event.at.t, event.section);
-          render();
-        }
-      }
-      const ours = trip && trip.auto && trip.sectionId === event.section.id;
-      if (ours && event.type === 'end') {
-        tracker.update(event.at);
-        recordPoint();
-        stop(event.estimated ? { estimated: true } : undefined);
-      } else if (ours && event.type === 'abandon') {
-        stop({ incomplete: true });
-      }
+      if (event.type === 'start') startSection(event);
+      else if (event.type === 'end' || event.type === 'abandon') endSection(event);
     }
     Alerts.handle(result);
   }
@@ -396,6 +415,7 @@
     }
     const accepted = tracker.update(fix);
     if (accepted) {
+      section?.tracker.update(fix);
       if ((tracker.speedKmh() || 0) >= 3) {
         movedAt = Date.now();
         keepScreenOn();
@@ -415,11 +435,10 @@
         t: fix.t, speedKmh: tracker.speedKmh() || 0, course: heading, toTurnM: Navigation.toTurn(),
       });
       setStatus('GPS: dokładność ±' + Math.round(c.accuracy) + ' m');
-      if (trip) {
-        recordPoint();
-        const every = Math.min(MAX_AUTOSAVE_MS, AUTOSAVE_MS + trip.points.length * 5);
-        if (Date.now() - savedAt >= every) autosave();
-      }
+      const step = drive.update(fix, tracker.speedKmh());
+      if (step.stop) finishTrip();
+      else if (step.start) startTrip(step.start);
+      else if (trip) continueTrip(fix, step.moving);
       updateMap();
     } else {
       setStatus('Słaby sygnał GPS (±' + Math.round(c.accuracy) + ' m)', true);
@@ -475,26 +494,14 @@
     if (idle() && wakeLock && !wakeLock.released) wakeLock.release().catch(() => {});
   }
 
-  // W tle GPS pracuje tylko wtedy, gdy coś go potrzebuje
+  // W tle GPS pracuje tylko w czasie jazdy lub nawigacji
   function pauseGps() {
-    if (trip || Navigation.active() || Storage_.settings().auto || watchId === null) return;
+    if (trip || Navigation.active() || watchId === null) return;
     navigator.geolocation.clearWatch(watchId);
     watchId = null;
   }
 
   // ---------- Zdarzenia ----------
-
-  document.addEventListener('click', (e) => {
-    if (!ready || !e.target.closest('[data-action="toggle"]')) return;
-    if (trip) {
-      stop();
-    } else {
-      start();
-    }
-    keepScreenOn();
-    render();
-    updateMap();
-  });
 
   // Ekrany powstają od nowa przy zmianie układu, więc kliknięcia łapiemy wyżej
   el('screens').addEventListener('click', (e) => {
@@ -539,13 +546,13 @@
       setInterval(render, 500);
       setInterval(checkIdle, 30000);
     },
-    // Zapisuje trwający pomiar i wyłącza GPS
+    // Zapisuje trwającą jazdę i wyłącza GPS
     async shutdown() {
       ready = false;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = null;
-      if (trip) await stop();
-      showControls();
+      drive.reset();
+      await finishTrip();
       if (wakeLock && !wakeLock.released) await wakeLock.release().catch(() => {});
     },
     correction: () => correction,
@@ -554,24 +561,21 @@
       Storage_.saveCorrection(correction);
       render();
     },
-    measuring: () => Boolean(trip),
     // Teksty nanoszone na nagranie wideo
     overlay() {
       const now = Date.now();
       const fresh = now - receivedAt < STALE_MS;
-      const s = tracker.section();
       const fix = fresh ? tracker.lastFix() : null;
       const { limit } = SpeedLimit.current();
-      let measurement = '';
-      if (s) {
-        const seconds = s.running && startedAt !== null ? (now - startedAt) / 1000 : s.seconds;
-        measurement = (s.running ? 'Pomiar: ' : 'Ostatni pomiar: ') + UI.km(s.distanceM) +
-          ' · ' + UI.duration(seconds) + (trip && trip.sectionName ? ' · ' + trip.sectionName : '');
-      }
+      const mean = averages();
       return {
         speed: UI.speed(fresh ? Route.corrected(tracker.speedKmh(), correction) : null),
-        average: UI.speed(s ? Route.corrected(s.averageKmh, correction) : null),
-        measurement,
+        average: mean.trip,
+        section: section ? 'odcinek ' + mean.section : '',
+        measurement: [
+          trip ? 'Jazda: ' + UI.km(mean.distanceM) + ' · ' + UI.duration(mean.seconds) : '',
+          section ? section.info.name : '',
+        ].filter(Boolean).join(' · '),
         limit: limit === null ? '' : 'ograniczenie ' + limit,
         date: UI.date(now) + ' ' + UI.clock(now),
         position: fix ? fix.lat.toFixed(5) + ', ' + fix.lon.toFixed(5) : '',

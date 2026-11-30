@@ -8,7 +8,7 @@
   const SETTINGS_KEY = 'odcinkowy.settings';
   const DEFAULTS = {
     auto: false, sound: true, approachM: 800,
-    saving: false, sleepIdle: false, edge: 6, mapRotate: true, mapAutoZoom: true, autoHide: true, voice: true, reroute: true, limits: false, limitTolerance: 10, recording: false, clipMinutes: 5, loopClips: 5, impactG: 2.5, hiddenMaps: [], theme: 'auto',
+    saving: false, resolution: 540, fps: 15, overlay: true, stopMinutes: 3, sleepIdle: false, edge: 6, mapRotate: true, mapAutoZoom: true, autoHide: true, voice: true, reroute: true, limits: false, limitTolerance: 10, recording: false, clipMinutes: 5, loopClips: 5, impactG: 2.5, hiddenMaps: [], theme: 'auto',
   };
 
   let dbPromise = null;
@@ -53,12 +53,13 @@
     allTrips: () => run('readonly', (store) => store.getAll()),
     deleteTrip: (id) => run('readwrite', (store) => store.delete(id)),
 
-    // Pomiary przerwane zamknięciem aplikacji trafiają do historii
+    // Jazdy przerwane zamknięciem aplikacji trafiają do historii
     async recoverTrips() {
       for (const trip of await api.allTrips()) {
         if (trip.finished) continue;
-        if (trip.points.length < 2) await api.deleteTrip(trip.id);
-        else await api.saveTrip({ ...trip, finished: true, interrupted: true });
+        if (trip.points.length < 2 || trip.distanceM < 100) await api.deleteTrip(trip.id);
+        // Zamknięcie aplikacji kończy jazdę
+        else await api.saveTrip({ ...trip, finished: true });
       }
     },
 

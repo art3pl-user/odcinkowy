@@ -231,12 +231,8 @@ body.autohide #view-measure { padding-top: max(var(--top), var(--edge)); }
 #dots button::after { content: ""; width: 7px; height: 7px; border-radius: 7px; background: var(--muted); opacity: 0.45; }
 #dots button[aria-current]::after { width: 16px; background: var(--gold); opacity: 1; }
 
-/* Przyciski: w pionie menu i motyw są w nagłówku */
-.tile[data-module="controls"] { container-type: size; flex-direction: row; gap: 6px; }
-.split > .tile.fixed { flex: 0 0 var(--toggle); }
-.split.row > .tile.fixed { flex-basis: 44px; }
-.tile .menu-button, .tile .theme-toggle { display: none; flex: none; width: 46px; height: auto; }
-.tile .toggle { flex: 1; }
+/* Schowana mapa zajmuje tylko pasek z przyciskiem */
+.split > .tile.fixed { flex: 0 0 44px; }
 
 .panel {
   display: flex;
@@ -380,29 +376,24 @@ body.assistant-shown #alert.inside { display: none; }
 .status { margin-top: 4px; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .status.error { color: var(--error); }
 
-.average-box { flex: 1; align-self: stretch; min-height: 0; container-type: size; display: grid; place-items: center; }
-.average-value { font-size: min(82cqh, 30cqw); color: var(--blue); }
+.average-box { flex: 1; align-self: stretch; min-height: 0; container-type: size; display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+/* Dwie średnie obok siebie: z jazdy i z odcinka */
+.mean { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.1; }
+.mean + .mean { border-left: 1px solid var(--line); }
+.mean .value { font-size: min(62cqh, 21cqw); color: var(--blue); }
+.mean .unit { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(0.55rem, min(10cqh, 4.4cqw), 0.85rem); letter-spacing: 0.04em; }
+.measuring .mean.section .value { color: var(--gold); }
+.recording h2::before { content: "● "; color: #d4202c; }
+@container (max-width: 190px) {
+  .average-box { grid-template-columns: 1fr; }
+  .mean + .mean { border-left: 0; }
+  .mean .value { font-size: min(32cqh, 40cqw); }
+}
 
 .stats { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); padding-top: 8px; }
 .stats div + div { border-left: 1px solid var(--line); }
 .stats dt { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
 .stats dd { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-
-.toggle {
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: var(--radius);
-  font-size: 1.6rem;
-  font-weight: 800;
-  letter-spacing: 0.32em;
-  text-indent: 0.32em;
-  color: #fff;
-  background: linear-gradient(160deg, #1d9a6c, #0b5a40);
-  box-shadow: var(--shadow), inset 0 1px 0 rgb(255 255 255 / 0.22);
-}
-.toggle.running { background: linear-gradient(160deg, #d23b4a, #86131f); }
-@container (max-width: 240px) {
-  .tile .toggle { font-size: 1.05rem; letter-spacing: 0.12em; text-indent: 0.12em; }
-}
 
 /* Małe pola: najpierw znikają podpisy, potem dodatki */
 .tile[data-module="speed"], .tile[data-module="average"], .tile[data-module="limit"],
@@ -868,7 +859,7 @@ body.flash::after {
 
 /* ---------- Pełny ekran: płaskie pola i belka menu po dotknięciu ---------- */
 
-#screens .panel, #screens .map-box, #screens .camera, #screens .camera-off, #screens .toggle, #screens .map-show { border-radius: 8px; box-shadow: none; }
+#screens .panel, #screens .map-box, #screens .camera, #screens .camera-off, #screens .map-show { border-radius: 8px; box-shadow: none; }
 #screens .map-box { border: 0; }
 #nav-bar { margin: 0; border-radius: 8px; padding-top: 3px; padding-bottom: 3px; }
 /* Długie nazwy nie mogą rozpychać ekranu */
@@ -923,6 +914,11 @@ body.autohide.bar-shown[data-view="measure"] header { transform: none; visibilit
 /* Tryb oszczędny: nocny filtr mapy i migające ramki obciążają układ graficzny */
 :root[data-theme="night"] body.saving .leaflet-tile-pane { filter: brightness(0.55); }
 body.saving.flash::after { animation: none; }
+
+.settings-tab { display: flex; flex-direction: column; gap: 12px; }
+.trip-section { grid-column: 1 / -1; }
+#clips-tools .action { min-height: 44px; }
+button.trip[aria-pressed="true"] { border-color: var(--gold); background: var(--surface-2); }
 
 /* Druga otwarta kopia aplikacji */
 #instance {
@@ -988,27 +984,11 @@ body.saving.flash::after { animation: none; }
 
 /* ---------- Poziomo ---------- */
 
-:root { --toggle: max(68px, 10vh); }
-
 @media (orientation: landscape) {
-  :root { --toggle: max(50px, 13vh); }
   header { height: calc(52px + var(--top)); }
-  /* Menu i motyw leżą w jednym rzędzie z przyciskiem START/STOP */
-  body.docked:not(.autohide)[data-view="measure"] header { display: none; }
-  body.docked:not(.autohide) .tile .menu-button, body.docked:not(.autohide) .tile .theme-toggle { display: flex; }
-  body.docked .tile .toggle { font-size: 1.1rem; letter-spacing: 0.18em; text-indent: 0.18em; }
-  body.docked:not(.autohide) #view-measure { padding-top: var(--top); }
-  #nav-bar { padding-top: 2px; padding-bottom: 2px; }
-  #nav-bar strong { font-size: 0.92rem; }
   .panel { padding: 6px 10px; }
   .current h1 { display: none; }
   .average h2 { font-size: 0.64rem; }
-
-  /* Przyciski w wąskim polu: menu i motyw nad START */
-  @container (max-width: 200px) {
-    body.docked .tile .menu-button, body.docked .tile .theme-toggle { width: 36px; }
-    .tile .toggle { letter-spacing: 0.04em; text-indent: 0.04em; }
-  }
 
   .camera.full .camera-bar { top: calc(52px + var(--top)); }
 
