@@ -536,6 +536,18 @@
       drawPreview();
     },
     draw,
+    // Skrót wskazówki dla czarnego ekranu albo null, gdy nie ma trasy
+    compact() {
+      if (!trip) return null;
+      const state = guidance();
+      return {
+        arrow: state.arrow,
+        distance: state.distance,
+        // Opis tylko wtedy, gdy sama strzałka z odległością nie wystarcza
+        note: state.distance ? '' : state.text,
+        exit: state.arrow === '↺' ? /nr (\d+)/.exec(state.text)?.[1] || '' : '',
+      };
+    },
     active: () => Boolean(trip) && !arrived,
     // Odległość do najbliższego manewru albo null, gdy nie prowadzimy
     toTurn: () => (trip && place && !arrived && offCount < OFF_FIXES ? place.toNextM : null),

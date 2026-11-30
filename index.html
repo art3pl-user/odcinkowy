@@ -619,12 +619,23 @@
 
   <div id="black" role="dialog" aria-label="Czarny ekran oszczędny" hidden>
     <div id="black-inner">
-      <p class="black-main"><span id="black-speed">--</span><small>km/h</small></p>
-      <div class="black-means">
-        <p><span id="black-trip">--</span><small>Jazda · km/h</small></p>
-        <p><span id="black-section">--</span><small><span id="black-section-label">Odcinek</span> · km/h</small></p>
+      <div id="black-data">
+        <p class="black-main"><span id="black-speed">--</span><small>km/h</small></p>
+        <div class="black-means">
+          <p><span id="black-trip">--</span><small>Jazda · km/h</small></p>
+          <p><span id="black-section">--</span><small><span id="black-section-label">Odcinek</span> · km/h</small></p>
+        </div>
+        <p id="black-status" role="status"></p>
       </div>
-      <p id="black-status" role="status"></p>
+      <div id="black-nav" hidden>
+        <svg id="black-arrow" viewBox="0 0 100 100" role="img" aria-label="Kierunek manewru">
+          <path id="black-arrow-line" d=""/>
+          <path id="black-arrow-head" d=""/>
+          <text id="black-arrow-text" x="50" y="50"></text>
+        </svg>
+        <p id="black-distance"></p>
+        <p id="black-note" role="status"></p>
+      </div>
     </div>
     <p id="black-hint">Dotknij, aby wrócić</p>
   </div>

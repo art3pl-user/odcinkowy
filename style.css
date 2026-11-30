@@ -953,7 +953,7 @@ body.black #alert.inside { display: none; }
 body.bar-shown[data-view="measure"] #alert, body:not(.autohide)[data-view="measure"] #alert { right: calc(116px + var(--right)); }
 body.black { background: #000; }
 :root[data-theme="day"] body.black::before { background: #000; }
-#black-inner { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin; width: 100%; }
+#black-inner, #black-data { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin; width: 100%; }
 #black small { display: block; font-size: clamp(0.8rem, 4vmin, 1.4rem); font-weight: 600; letter-spacing: 0.08em; color: #6f6f6f; }
 .black-main { line-height: 1; }
 #black-speed { font-size: min(48vw, 36vh); font-weight: 750; letter-spacing: -0.03em; }
@@ -966,12 +966,41 @@ body.black { background: #000; }
 #black-hint { position: absolute; bottom: calc(14px + var(--bottom)); font-size: 0.8rem; color: #555; transition: opacity 0.6s; }
 #black-hint.gone { opacity: 0; }
 
+/* Strzałka i odległość do skrętu */
+#black-nav { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vmin; min-width: 0; line-height: 1.05; }
+#black-arrow { width: min(46vw, 40vh); height: min(46vw, 40vh); overflow: visible; }
+#black-arrow-line { fill: none; stroke: #e0c27e; stroke-width: 13; stroke-linejoin: round; stroke-linecap: round; }
+#black-arrow-head { fill: #e0c27e; stroke: #e0c27e; stroke-width: 3; stroke-linejoin: round; }
+#black-arrow-text { fill: #e0c27e; font-size: 30px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+#black-arrow.sign #black-arrow-text { font-size: 80px; }
+#black-distance { font-size: min(14vw, 11vh); font-weight: 750; white-space: nowrap; color: #d4d4d4; }
+#black-note { max-width: 100%; padding: 0 4px; font-size: clamp(0.85rem, 4.5vmin, 1.4rem); font-weight: 700; color: #c9c9c9; }
+#black-distance:empty, #black-note:empty { display: none; }
+
+/* Z trasą: po lewej prędkość i średnie, po prawej wskazówka */
+#black.nav #black-inner { flex-direction: row; gap: 0; }
+#black.nav #black-data, #black.nav #black-nav { flex: 1 1 0; width: auto; }
+#black.nav #black-speed { font-size: min(27vw, 26vh); }
+#black.nav .black-means { flex-direction: column; gap: 3vh; }
+#black.nav .black-means p { min-width: 0; }
+#black.nav #black-trip, #black.nav #black-section { font-size: min(15vw, 10vh); }
+
 @media (orientation: landscape) {
-  #black-inner { flex-direction: row; flex-wrap: wrap; gap: 2vmin 6vw; }
+  #black-data { flex-direction: row; flex-wrap: wrap; gap: 2vmin 6vw; }
   #black-speed { font-size: min(34vw, 62vh); }
   .black-means { flex-direction: column; gap: 6vh; }
   #black-trip, #black-section { font-size: min(12vw, 22vh); }
   #black-status { flex-basis: 100%; }
+
+  /* Z trasą po lewej mniej miejsca: prędkość nad średnimi */
+  #black.nav #black-data { flex: 1.15 1 0; flex-direction: column; flex-wrap: nowrap; gap: 3vh; }
+  #black.nav #black-speed { font-size: min(26vw, 44vh); }
+  #black.nav .black-means { flex-direction: row; gap: 5vw; }
+  #black.nav #black-trip, #black.nav #black-section { font-size: min(9vw, 16vh); }
+  #black.nav #black-status { flex-basis: auto; }
+  #black.nav small { font-size: clamp(0.7rem, 3.4vmin, 1.1rem); }
+  #black-arrow { width: min(34vw, 56vh); height: min(34vw, 56vh); }
+  #black-distance { font-size: min(10vw, 17vh); }
 }
 
 /* Druga otwarta kopia aplikacji */

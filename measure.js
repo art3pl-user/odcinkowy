@@ -86,6 +86,7 @@
         sectionLabel: mean.sectionLabel,
         over: SpeedLimit.current().over,
         status: fresh ? '' : status.text,
+        guide: Navigation.compact(),
       });
       return;
     }

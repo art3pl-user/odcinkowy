@@ -3,12 +3,10 @@
   'use strict';
 
   const release = {
-    version: '3.2.0',
+    version: '3.3.0',
     date: '2026-11-30',
     notes: [
-      'Czarny ekran oszczędny z prędkością i średnimi — włączysz go z belki menu',
-      'Nowe ekrany domyślne dla nowych instalacji: po trzy w pionie i w poziomie',
-      'Na obecnym telefonie wstawisz je przyciskiem „Przywróć domyślny układ” w edytorze',
+      'Na czarnym ekranie przy wyznaczonej trasie widać po prawej dużą strzałkę i odległość do skrętu',
     ],
   };
 
