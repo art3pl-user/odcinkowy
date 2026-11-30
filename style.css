@@ -992,13 +992,16 @@ body.black { background: #000; }
 }
 #black-distance:empty, #black-street:empty, #black-note:empty { display: none; }
 
-/* Z trasą: po lewej prędkość i średnie, po prawej wskazówka */
-#black.nav #black-inner { flex-direction: row; gap: 0; }
-#black.nav #black-data, #black.nav #black-nav { flex: 1 1 0; width: auto; }
-#black.nav #black-speed { font-size: min(27vw, 26vh); }
-#black.nav .black-means { flex-direction: column; gap: 3vh; }
-#black.nav .black-means p { min-width: 0; }
-#black.nav #black-trip, #black.nav #black-section { font-size: min(15vw, 10vh); }
+/* Z trasą w pionie: wskazówka na górze, pod nią prędkość i średnie */
+@media (orientation: portrait) {
+  #black.nav #black-inner { gap: 3.5vh; }
+  #black.nav #black-nav { order: -1; width: 100%; gap: 1vh; }
+  #black.nav #black-data { gap: 2vh; }
+  #black.nav #black-arrow { width: min(56vw, 27vh); height: min(56vw, 27vh); }
+  #black.nav #black-distance { font-size: min(17vw, 8vh); }
+  #black.nav #black-speed { font-size: min(36vw, 17vh); }
+  #black.nav #black-trip, #black.nav #black-section { font-size: min(14vw, 7.5vh); }
+}
 
 @media (orientation: landscape) {
   #black-data { flex-direction: row; flex-wrap: wrap; gap: 2vmin 6vw; }
@@ -1007,7 +1010,9 @@ body.black { background: #000; }
   #black-trip, #black-section { font-size: min(12vw, 22vh); }
   #black-status { flex-basis: 100%; }
 
-  /* Z trasą po lewej mniej miejsca: prędkość nad średnimi */
+  /* Z trasą: po lewej prędkość nad średnimi, po prawej wskazówka */
+  #black.nav #black-inner { flex-direction: row; gap: 0; }
+  #black.nav #black-nav { flex: 1 1 0; }
   #black.nav #black-data { flex: 1.15 1 0; flex-direction: column; flex-wrap: nowrap; gap: 3vh; }
   #black.nav #black-speed { font-size: min(26vw, 44vh); }
   #black.nav .black-means { flex-direction: row; gap: 5vw; }

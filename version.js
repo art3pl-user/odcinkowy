@@ -3,10 +3,10 @@
   'use strict';
 
   const release = {
-    version: '3.4.0',
+    version: '3.4.1',
     date: '2026-11-30',
     notes: [
-      'Na czarnym ekranie pod strzałką i odległością widać nazwę ulicy',
+      'Na czarnym ekranie w pionie strzałka jest na górze, a prędkość i średnie pod nią',
     ],
   };
 
