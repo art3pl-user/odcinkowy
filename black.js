@@ -56,14 +56,25 @@
     screen.classList.toggle('nav', Boolean(guide));
     if (!guide) return;
     const arrow = el('black-arrow');
-    const key = guide.arrow + (guide.exit || '');
+    const key = guide.ring ? JSON.stringify(guide.ring) : guide.arrow + (guide.exit || '');
     if (arrow.dataset.key !== key) {
       arrow.dataset.key = key;
+      // Rondo z odnogami: przygaszone mijane zjazdy, jasny wybrany
+      el('black-ring').replaceChildren();
+      arrow.classList.toggle('ringed', Boolean(guide.ring));
+      if (guide.ring) {
+        el('black-arrow-line').setAttribute('d', '');
+        el('black-arrow-head').setAttribute('d', '');
+        el('black-arrow-text').textContent = '';
+        Roundabout.fill(el('black-ring'), guide.ring);
+        arrow.classList.remove('sign');
+      } else {
       const { line, head, text } = shape(guide.arrow);
       el('black-arrow-line').setAttribute('d', line);
       el('black-arrow-head').setAttribute('d', head);
       el('black-arrow-text').textContent = text || guide.exit || '';
       arrow.classList.toggle('sign', Boolean(text));
+      }
     }
     put('black-distance', guide.distance);
     put('black-street', guide.street);

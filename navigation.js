@@ -350,6 +350,7 @@
     return {
       ...state,
       arrow: place.next.arrow,
+      ring: place.next.ring || null,
       distance: distance(place.toNextM),
       text: place.next.text,
       details: distance(place.remainingM) + ' · ' + duration(place.remainingS) + ' · ' + arrival(place.remainingS) +
@@ -371,8 +372,17 @@
     for (const box of Dashboard.all('turn')) {
       box.classList.toggle('empty', !state);
       box.classList.toggle('off', Boolean(state?.off));
-      for (const key of ['arrow', 'distance', 'text', 'details']) {
+      for (const key of ['distance', 'text', 'details']) {
         box.querySelector('.turn-' + key).textContent = state ? state[key] : '';
+      }
+      // Rondo z odnogami zamiast jednego znaku
+      const arrow = box.querySelector('.turn-arrow');
+      const key = state?.ring ? JSON.stringify(state.ring) : state?.arrow || '';
+      if (arrow.dataset.key !== key) {
+        arrow.dataset.key = key;
+        arrow.replaceChildren();
+        if (state?.ring) arrow.append(Roundabout.icon(state.ring));
+        else arrow.textContent = state ? state.arrow : '';
       }
       if (!state) box.querySelector('.turn-text').textContent = 'Brak trasy';
     }
@@ -542,11 +552,12 @@
       const state = guidance();
       return {
         arrow: state.arrow,
+        ring: state.ring || null,
         distance: state.distance,
         // Nazwa lub numer drogi, na którą prowadzi manewr (po myślniku w opisie)
         street: state.distance ? state.text.split(' — ').slice(1).join(' — ') : '',
         // Opis tylko wtedy, gdy sama strzałka z odległością nie wystarcza
-        note: state.distance ? '' : state.text,
+        note: state.distance ? (state.ring ? state.ring.n + '. zjazd' : '') : state.text,
         exit: state.arrow === '↺' ? /nr (\d+)/.exec(state.text)?.[1] || '' : '',
       };
     },

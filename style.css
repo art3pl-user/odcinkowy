@@ -969,6 +969,18 @@ body.black { background: #000; }
 /* Strzałka i odległość do skrętu */
 #black-nav { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vmin; min-width: 0; line-height: 1.05; }
 #black-arrow { width: min(46vw, 40vh); height: min(46vw, 40vh); overflow: visible; }
+/* Rondo: mijane zjazdy przygaszone, wybrany jasny, gruby i z grotem */
+.ring-icon, #black-arrow .ring-dim, #black-arrow .ring-on { overflow: visible; }
+.ring-dim, .ring-on { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ring-dim { stroke: var(--muted); stroke-width: 4; opacity: 0.55; }
+.ring-on { stroke: var(--gold); stroke-width: 8; }
+.ring-head { fill: var(--gold); stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; }
+.ring-number { fill: var(--gold); font-size: 24px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.turn-arrow .ring-icon { display: block; width: 1.5em; height: 1.5em; }
+#black .ring-dim { stroke: #5c5c5c; stroke-width: 5; opacity: 1; }
+#black .ring-on { stroke: #e0c27e; stroke-width: 9; }
+#black .ring-head { fill: #e0c27e; stroke: #e0c27e; }
+#black .ring-number { fill: #e0c27e; font-size: 26px; }
 #black-arrow-line { fill: none; stroke: #e0c27e; stroke-width: 13; stroke-linejoin: round; stroke-linecap: round; }
 #black-arrow-head { fill: #e0c27e; stroke: #e0c27e; stroke-width: 3; stroke-linejoin: round; }
 #black-arrow-text { fill: #e0c27e; font-size: 30px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }

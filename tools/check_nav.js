@@ -142,4 +142,40 @@ const approach = () => N.createAnnouncer(warned).update(
   [{ from: 800, section: { id: 's' } }]);
 assert(approach().includes('odcinkowy'));
 assert(!approach().includes('odcinkowy'));
+// Rondo: geometria z odpowiedzi serwera tras (dane z prawdziwej trasy przez rondo)
+const roundabout = (exit, heading, skipped, exitBearing) => ({
+  code: 'Ok', routes: [{ distance: 500, duration: 60, geometry: { coordinates: [[21, 52], [21, 52.004]] },
+    legs: [{ steps: [
+      { distance: 100, duration: 10, maneuver: { type: 'depart' }, name: '' },
+      { distance: 40, duration: 5, name: 'Polna', maneuver: { type: 'roundabout', exit, bearing_before: heading, modifier: 'slight right' },
+        intersections: [
+          { bearings: [(heading + 180) % 360, 45, (heading + 30) % 360], entry: [false, false, true], in: 0, out: 2 },
+          ...skipped.map((b) => ({ bearings: [(b + 20) % 360, b, (b + 200) % 360], entry: [true, true, false], in: 2, out: 0 })),
+        ] },
+      { distance: 360, duration: 45, name: 'Długa', maneuver: { type: 'exit roundabout', exit, bearing_before: 0, bearing_after: exitBearing }, intersections: [] },
+      { distance: 0, duration: 0, maneuver: { type: 'arrive' }, name: '' },
+    ] }] }],
+});
+let ringTrip = N.route(roundabout(2, 181, [195], 87), { name: 'c' });
+const ringed = ringTrip.maneuvers.find((m) => m.ring);
+assert.deepStrictEqual(ringed.ring, { n: 2, skipped: [166], chosen: 274 });
+assert.strictEqual(N.route(roundabout(1, 81, [], 153), { name: 'c' }).maneuvers.find((m) => m.ring).ring.chosen, 108);
+// Brak któregoś z mijanych zjazdów: zostaje ogólny symbol z numerem
+ringTrip = N.route(roundabout(3, 181, [195], 87), { name: 'c' });
+assert.strictEqual(ringTrip.maneuvers.find((m) => m.arrow === '↺').ring, undefined);
+
+// Rysowanie ronda
+const R = require('../roundabout.js');
+const gap = (a) => a.slice(1).map((x, i) => x - a[i]);
+for (const [skipped, chosen] of [[[], 100], [[80], 170], [[100, 190], 270], [[60, 120, 190], 250], [[150], 165], [[150, 158], 163], [[10, 20, 30], 40]]) {
+  const shown = R.layout({ n: skipped.length + 1, skipped, chosen });
+  const all = [...shown.skipped, shown.chosen];
+  assert(all.every((a, i) => i === 0 || a - all[i - 1] >= 25.9), 'odnogi za blisko: ' + all);
+  assert(all[0] >= 17.9 && shown.chosen <= 370, 'poza pierścieniem: ' + all);
+  assert(gap(all).length === skipped.length);
+}
+assert.strictEqual(R.layout({ n: 1, skipped: [], chosen: 100 }).chosen, 100, 'bez mijanych zjazd stoi na miejscu');
+assert.strictEqual(R.layout({ n: 2, skipped: [20], chosen: 170 }).chosen, 170, 'wybrany nie przesuwa się, gdy jest miejsce');
+const [x, y] = R.at(90, 20);
+assert(x > 60 && Math.abs(y - 46) < 0.5, 'kąt 90° to prawa strona');
 console.log('Nawigacja: OK');

@@ -83,6 +83,32 @@
     return type === 'new name' || type === 'continue' ? null : say('Jedź prosto');
   }
 
+  // Kąt zjazdu względem wjazdu: od wjazdu przeciwnie do ruchu wskazówek (0–360).
+  // heading: kierunek jazdy przy wjeździe, bearing: kierunek drogi wyjazdowej
+  const ringAngle = (heading, bearing) => (((180 - (bearing - heading)) % 360) + 360) % 360;
+
+  // Mijane i wybrany zjazd ronda z danych serwera albo null, gdy geometrii brakuje.
+  // Serwer podaje skrzyżowania tylko do wybranego zjazdu, więc dalszych nie znamy.
+  function roundaboutRing(step, exitStep) {
+    const { exit, bearing_before: heading } = step.maneuver || {};
+    const bearing = exitStep?.maneuver?.bearing_after;
+    if (!(exit >= 1) || !Number.isFinite(heading) || !Number.isFinite(bearing)) return null;
+    const skipped = [];
+    for (const junction of (step.intersections || []).slice(1)) {
+      junction.bearings.forEach((b, i) => {
+        // Droga, którą można zjechać, inna niż pierścień
+        if (junction.entry?.[i] && i !== junction.in && i !== junction.out) skipped.push(ringAngle(heading, b));
+      });
+    }
+    // Brak któregoś z mijanych zjazdów to niepełna geometria
+    if (skipped.length !== exit - 1) return null;
+    return {
+      n: exit,
+      skipped: skipped.sort((a, b) => a - b).map(Math.round),
+      chosen: Math.round(ringAngle(heading, bearing)),
+    };
+  }
+
   // Długości liczone od początku trasy do każdego jej punktu
   function measure(points) {
     const along = [0];
@@ -110,9 +136,11 @@
     let at = 0;
     let time = 0;
     const maneuvers = [];
-    for (const step of steps) {
+    for (const [index, step] of steps.entries()) {
       const text = instruction(step);
-      if (text) maneuvers.push({ ...text, at: Math.round(at * scale), time: Math.round(time) });
+      const ring = ['roundabout', 'rotary'].includes(step.maneuver?.type)
+        ? roundaboutRing(step, steps[index + 1]) : null;
+      if (text) maneuvers.push({ ...text, ...(ring && { ring }), at: Math.round(at * scale), time: Math.round(time) });
       at += step.distance;
       time += step.duration;
     }
@@ -302,6 +330,7 @@
   }
 
   const api = {
+    roundaboutRing,
     cleanPlaces, addRecent, addFavorite, removeFavorite, findFavorite, recentOnly, samePlace,
     spokenDistance, createAnnouncer, searchUrl, places, routeUrl, instruction, route, measure, progress, onRoute, LOST_M,
   };
