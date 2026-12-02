@@ -1,7 +1,7 @@
 {
-  "version": "3.5.0",
+  "version": "3.5.1",
   "date": "2026-11-30",
   "notes": [
-    "Rondo na czarnym ekranie i w module wskazówki: przygaszone mijane zjazdy, jasny wybrany zjazd z numerem"
+    "Pasek nawigacji na górze pokazuje nazwę ulicy w osobnym, wyraźnym wierszu"
   ]
 }

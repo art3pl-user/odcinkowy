@@ -568,6 +568,9 @@ input[type="text"], input[type="number"] {
 #nav-bar-arrow { flex: none; min-width: 1.2em; font-size: 2rem; line-height: 1; text-align: center; color: var(--gold); }
 #nav-bar a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
 #nav-bar strong { display: block; font-size: 1rem; line-height: 1.25; }
+/* Ulica, na którą prowadzi manewr, jest ważniejsza niż szczegóły trasy */
+#nav-bar a #nav-bar-street { color: var(--text); font-size: 0.95rem; font-weight: 700; }
+#nav-bar a #nav-bar-street:empty { display: none; }
 #nav-bar a span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.78rem; color: var(--muted); }
 #nav-bar button { flex: none; min-width: 40px; min-height: 40px; padding: 0 10px; }
 

@@ -366,7 +366,12 @@
     bar.classList.toggle('off', Boolean(state?.off));
     if (state) {
       el('nav-bar-arrow').textContent = state.arrow;
-      el('nav-bar-title').textContent = [state.distance, state.text].filter(Boolean).join(' · ');
+      // Nazwa ulicy w osobnym, wyraźnym wierszu; w tytule tylko odległość i manewr
+      const [action, ...road] = state.text.split(' — ');
+      // Rondo: krótko, żeby tytuł zmieścił się w jednym wierszu
+      const maneuver = state.ring ? state.ring.n + '. zjazd z ronda' : action;
+      el('nav-bar-title').textContent = [state.distance, state.distance ? maneuver : state.text].filter(Boolean).join(' · ');
+      el('nav-bar-street').textContent = state.distance ? road.join(' — ') : '';
       el('nav-bar-details').textContent = state.details;
     }
     for (const box of Dashboard.all('turn')) {
