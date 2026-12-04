@@ -3,10 +3,10 @@
   'use strict';
 
   const release = {
-    version: '3.5.1',
-    date: '2026-11-30',
+    version: '3.5.2',
+    date: '2026-12-04',
     notes: [
-      'Pasek nawigacji na górze pokazuje nazwę ulicy w osobnym, wyraźnym wierszu',
+      'Poprawna zapowiedź rozwidlenia i zjazdu z drogi, gdy serwer nie podaje strony (nie zgadujemy już "prawej")',
     ],
   };
 

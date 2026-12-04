@@ -74,8 +74,10 @@
     }
     if (modifier === 'uturn') return say('Zawróć');
     if (type === 'merge') return say('Włącz się do ruchu');
-    if (type === 'fork') return say('Trzymaj się ' + hand + ' strony');
-    if (type === 'off ramp') return say('Zjedź z drogi po ' + hand + ' stronie');
+    // Bez wyraźnej strony (np. "straight") nie zgadujemy, po której jest zjazd
+    const sided = /left|right/.test(modifier);
+    if (type === 'fork') return sided ? say('Trzymaj się ' + hand + ' strony') : say('Na rozwidleniu jedź prosto');
+    if (type === 'off ramp') return say(sided ? 'Zjedź z drogi po ' + hand + ' stronie' : 'Zjedź z drogi');
     if (type === 'on ramp') return say('Wjedź na łącznicę' + (side ? ' ' + side : ''));
     if (type === 'end of road' && side) return say('Na końcu drogi skręć ' + side);
     if (side) return say('Skręć ' + side);

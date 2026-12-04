@@ -1,6 +1,6 @@
 // Działanie offline i aktualizacje. Każda wersja ma własny komplet plików,
 // więc aplikacja nigdy nie miesza starych i nowych.
-const VERSION = '3.5.1';
+const VERSION = '3.5.2';
 const CACHE = 'odcinkowy-' + VERSION;
 const FILES = [
   './',

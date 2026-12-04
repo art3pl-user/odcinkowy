@@ -9,6 +9,10 @@ assert.strictEqual(say('turn', 'slight left'), 'Skręć lekko w lewo — Długa'
 assert.strictEqual(say('roundabout', 'right', { exit: 3 }), 'Na rondzie zjazd nr 3 — Długa');
 assert.strictEqual(say('fork', 'slight left'), 'Trzymaj się lewej strony — Długa');
 assert.strictEqual(say('off ramp', 'slight right'), 'Zjedź z drogi po prawej stronie — Długa');
+assert.strictEqual(say('fork', 'straight'), 'Na rozwidleniu jedź prosto — Długa');
+assert.strictEqual(say('fork', undefined), 'Na rozwidleniu jedź prosto — Długa');
+assert.strictEqual(say('off ramp', 'straight'), 'Zjedź z drogi — Długa');
+assert.strictEqual(say('off ramp', undefined), 'Zjedź z drogi — Długa');
 assert.strictEqual(say('end of road', 'left'), 'Na końcu drogi skręć w lewo — Długa');
 assert.strictEqual(say('turn', 'uturn'), 'Zawróć — Długa');
 for (const type of ['depart', 'notification', 'exit rotary']) assert.strictEqual(say(type, 'right'), undefined);
